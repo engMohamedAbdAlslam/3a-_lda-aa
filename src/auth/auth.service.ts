@@ -1,0 +1,194 @@
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { InjectRepository } from '@nestjs/typeorm';
+import { IsNull, MoreThan, Repository } from 'typeorm';
+import * as bcrypt from 'bcrypt';
+import { User } from '../users/entities/user.entity.js';
+import { UsersService } from '../users/users.service.js';
+import { RefreshToken } from './entities/refresh-token.entity.js';
+import { RegisterDto } from './dto/register.dto.js';
+import { LoginDto } from './dto/login.dto.js';
+
+interface JwtPayload {
+  sub: string;
+  phone: string;
+  role: string;
+}
+
+@Injectable()
+export class AuthService {
+  private readonly accessTokenExpiresIn = 900;
+  private readonly refreshTokenExpiresIn = 7 * 24 * 60 * 60;
+
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
+    @InjectRepository(RefreshToken)
+    private readonly refreshTokensRepository: Repository<RefreshToken>,
+  ) {}
+
+  async register(dto: RegisterDto) {
+    const phone = dto.phone.trim();
+
+    const existingUser = await this.usersService.findByPhone(phone);
+
+    if (existingUser) {
+      throw new ConflictException('Phone number is already registered');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+
+    const user = await this.usersService.create({
+      fullName: dto.fullName.trim(),
+      phone,
+      passwordHash,
+    });
+
+    return this.createTokenPair(user);
+  }
+
+  async login(dto: LoginDto) {
+    const user = await this.usersService.findByPhone(dto.phone.trim());
+
+    if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
+      throw new UnauthorizedException('Invalid phone number or password');
+    }
+
+    if (!user.isActive) {
+      throw new UnauthorizedException('This account is inactive');
+    }
+
+    return this.createTokenPair(user);
+  }
+
+  async refresh(refreshToken: string) {
+    const payload = await this.verifyRefreshToken(refreshToken);
+    const user = await this.usersService.findById(payload.sub);
+
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    const activeTokens = await this.refreshTokensRepository.find({
+      where: {
+        userId: user.id,
+        revokedAt: IsNull(),
+        expiresAt: MoreThan(new Date()),
+      },
+    });
+
+    let matchedToken: RefreshToken | undefined;
+
+    for (const storedToken of activeTokens) {
+      if (await bcrypt.compare(refreshToken, storedToken.tokenHash)) {
+        matchedToken = storedToken;
+        break;
+      }
+    }
+
+    if (!matchedToken) {
+      throw new UnauthorizedException('Refresh token is invalid or revoked');
+    }
+
+    matchedToken.revokedAt = new Date();
+    await this.refreshTokensRepository.save(matchedToken);
+
+    return this.createTokenPair(user);
+  }
+
+  async logout(userId: string, refreshToken: string): Promise<void> {
+    const payload = await this.verifyRefreshToken(refreshToken);
+
+    if (payload.sub !== userId) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    const storedTokens = await this.refreshTokensRepository.find({
+      where: { userId },
+    });
+
+    for (const storedToken of storedTokens) {
+      if (
+        !storedToken.revokedAt &&
+        (await bcrypt.compare(refreshToken, storedToken.tokenHash))
+      ) {
+        storedToken.revokedAt = new Date();
+        await this.refreshTokensRepository.save(storedToken);
+        return;
+      }
+    }
+  }
+
+  async getMe(userId: string) {
+    const user = await this.usersService.findById(userId);
+
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('User not found or inactive');
+    }
+
+    return this.toPublicUser(user);
+  }
+
+  private async createTokenPair(user: User) {
+    const payload: JwtPayload = {
+      sub: user.id,
+      phone: user.phone,
+      role: user.role,
+    };
+
+    const accessToken = await this.jwtService.signAsync(payload, {
+      secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
+      expiresIn: this.accessTokenExpiresIn,
+    });
+
+    const refreshToken = await this.jwtService.signAsync(payload, {
+      secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
+      expiresIn: this.refreshTokenExpiresIn,
+    });
+
+    const tokenHash = await bcrypt.hash(refreshToken, 12);
+
+    await this.refreshTokensRepository.save(
+      this.refreshTokensRepository.create({
+        tokenHash,
+        userId: user.id,
+        expiresAt: new Date(
+          Date.now() + this.refreshTokenExpiresIn * 1000,
+        ),
+      }),
+    );
+
+    return {
+      user: this.toPublicUser(user),
+      accessToken,
+      refreshToken,
+      tokenType: 'Bearer',
+      expiresIn: this.accessTokenExpiresIn,
+    };
+  }
+
+  private async verifyRefreshToken(token: string): Promise<JwtPayload> {
+    try {
+      return await this.jwtService.verifyAsync<JwtPayload>(token, {
+        secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
+      });
+    } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+  }
+
+  private toPublicUser(user: User) {
+    return {
+      id: user.id,
+      fullName: user.fullName,
+      phone: user.phone,
+      role: user.role,
+    };
+  }
+}
