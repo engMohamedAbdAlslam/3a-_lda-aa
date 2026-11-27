@@ -9,6 +9,7 @@ import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
 import { PermissionsModule } from './permissions/permissions.module.js';
 import { RolesModule } from './roles/roles.module.js';
+import { BandsModule } from './bands/bands.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -50,6 +51,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     RolesModule,
     PermissionsModule,
+    BandsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

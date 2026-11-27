@@ -5,14 +5,16 @@ import dataSource from '../../data-source.js';
 import { seedAdminUser } from './admin-user.seeder.js';
 import { seedRoles } from './roles.seeder.js';
 import { assignPermissionsToRoles } from './permissions.seeder.js';
+import { seedBands } from './bands.seeder.js';
 
-type SeedTarget = 'all' | 'roles' | 'admin' | 'permissions';
+type SeedTarget = 'all' | 'roles' | 'admin' | 'permissions' | 'bands';
 
 const SEED_TARGETS: SeedTarget[] = [
   'all',
   'roles',
   'admin',
   'permissions',
+  'bands',
 ];
 
 async function runSeeders(target: SeedTarget): Promise<void> {
@@ -41,6 +43,13 @@ async function runSeeders(target: SeedTarget): Promise<void> {
       if (target === 'all' || target === 'permissions') {
         await assignPermissionsToRoles(manager);
         console.log('Permissions seeded and assigned successfully');
+      }
+
+      if (target === 'all' || target === 'bands') {
+        const bands = await seedBands(manager);
+        console.log(
+          `Bands seeded: ${bands.map((band) => band.name).join(', ')}`,
+        );
       }
     });
   } finally {
