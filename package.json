@@ -24,6 +24,7 @@
     "migration:revert": "npm run build && node --env-file-if-exists=docker/env/env.postgres ./node_modules/typeorm/cli.js migration:revert -d dist/data-source.js",
     "migration:show": "npm run build && node --env-file-if-exists=docker/env/env.postgres ./node_modules/typeorm/cli.js migration:show -d dist/data-source.js",
     "seed": "npm run build && node --env-file-if-exists=docker/env/env.postgres dist/database/seeders/run-seeders.js",
+    "seed:permissions": "npm run build && node --env-file-if-exists=docker/env/env.postgres dist/database/seeders/run-seeders.js permissions",
     "seed:roles": "npm run build && node --env-file-if-exists=docker/env/env.postgres dist/database/seeders/run-seeders.js roles",
     "seed:admin": "npm run build && node --env-file-if-exists=docker/env/env.postgres dist/database/seeders/run-seeders.js admin"
   },

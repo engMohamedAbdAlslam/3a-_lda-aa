@@ -1,11 +1,19 @@
+
 import 'reflect-metadata';
+
 import dataSource from '../../data-source.js';
 import { seedAdminUser } from './admin-user.seeder.js';
 import { seedRoles } from './roles.seeder.js';
+import { assignPermissionsToRoles } from './permissions.seeder.js';
 
-type SeedTarget = 'all' | 'roles' | 'admin';
+type SeedTarget = 'all' | 'roles' | 'admin' | 'permissions';
 
-const SEED_TARGETS: SeedTarget[] = ['all', 'roles', 'admin'];
+const SEED_TARGETS: SeedTarget[] = [
+  'all',
+  'roles',
+  'admin',
+  'permissions',
+];
 
 async function runSeeders(target: SeedTarget): Promise<void> {
   if (!dataSource.isInitialized) {
@@ -16,7 +24,9 @@ async function runSeeders(target: SeedTarget): Promise<void> {
     await dataSource.transaction(async (manager) => {
       if (target === 'all' || target === 'roles') {
         const roles = await seedRoles(manager);
-        console.log(`Roles seeded: ${roles.map((role) => role.name).join(', ')}`);
+        console.log(
+          `Roles seeded: ${roles.map((role) => role.name).join(', ')}`,
+        );
       }
 
       if (target === 'all' || target === 'admin') {
@@ -26,6 +36,11 @@ async function runSeeders(target: SeedTarget): Promise<void> {
             ? `Admin user ready (${admin.phone})`
             : 'Admin user was not created',
         );
+      }
+
+      if (target === 'all' || target === 'permissions') {
+        await assignPermissionsToRoles(manager);
+        console.log('Permissions seeded and assigned successfully');
       }
     });
   } finally {
