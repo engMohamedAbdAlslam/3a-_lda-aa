@@ -4,14 +4,14 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  ManyToOne,
+  JoinColumn,
+  Index,
 } from 'typeorm';
-
-export enum UserRole {
-  USER = 'user',
-  ADMIN = 'admin',
-}
+import { Role } from '../../roles/entities/role.entity.js';
 
 @Entity('users')
+@Index('IDX_users_role_id', ['roleId'])
 export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -25,12 +25,15 @@ export class User {
   @Column({ name: 'password_hash', type: 'varchar', length: 255 })
   passwordHash: string;
 
-  @Column({
-    type: 'varchar',
-    length: 20,
-    default: UserRole.USER,
+  @ManyToOne(() => Role, (role) => role.users, {
+    onDelete: 'RESTRICT',
+    nullable: false,
   })
-  role: UserRole;
+  @JoinColumn({ name: 'role_id' })
+  role: Role;
+
+  @Column({ name: 'role_id', type: 'uuid' })
+  roleId: string;
 
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;

@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -8,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, MoreThan, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { RolesService } from '../roles/roles.service.js';
 import { User } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
@@ -16,8 +18,6 @@ import { LoginDto } from './dto/login.dto.js';
 
 interface JwtPayload {
   sub: string;
-  phone: string;
-  role: string;
 }
 
 @Injectable()
@@ -27,6 +27,7 @@ export class AuthService {
 
   constructor(
     private readonly usersService: UsersService,
+    private readonly rolesService: RolesService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     @InjectRepository(RefreshToken)
@@ -42,12 +43,22 @@ export class AuthService {
       throw new ConflictException('Phone number is already registered');
     }
 
+    const role = await this.rolesService.findByName('user');
+
+    if (!role) {
+      throw new InternalServerErrorException(
+        'Default user role is missing. Run the roles seeder first.',
+      );
+    }
+
     const passwordHash = await bcrypt.hash(dto.password, 12);
 
     const user = await this.usersService.create({
       fullName: dto.fullName.trim(),
       phone,
       passwordHash,
+      roleId: role.id,
+      role,
     });
 
     return this.createTokenPair(user);
@@ -138,8 +149,6 @@ export class AuthService {
   private async createTokenPair(user: User) {
     const payload: JwtPayload = {
       sub: user.id,
-      phone: user.phone,
-      role: user.role,
     };
 
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -188,7 +197,7 @@ export class AuthService {
       id: user.id,
       fullName: user.fullName,
       phone: user.phone,
-      role: user.role,
+      role: user.role.name,
     };
   }
 }

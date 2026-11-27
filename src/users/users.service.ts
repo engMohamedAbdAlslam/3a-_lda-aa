@@ -11,11 +11,17 @@ export class UsersService {
   ) {}
 
   findByPhone(phone: string): Promise<User | null> {
-    return this.usersRepository.findOne({ where: { phone } });
+    return this.usersRepository.findOne({
+      where: { phone },
+      relations: { role: true },
+    });
   }
 
   findById(id: string): Promise<User | null> {
-    return this.usersRepository.findOne({ where: { id } });
+    return this.usersRepository.findOne({
+      where: { id },
+      relations: { role: true },
+    });
   }
 
   create(data: Partial<User>): Promise<User> {

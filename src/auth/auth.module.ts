@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { RolesModule } from '../roles/roles.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import { AuthController } from './auth.controller.js';
@@ -13,6 +14,7 @@ import { JwtStrategy } from './strategies/jwt.strategy.js';
   imports: [
     ConfigModule,
     UsersModule,
+    RolesModule,
     PassportModule,
     TypeOrmModule.forFeature([RefreshToken]),
     JwtModule.registerAsync({
