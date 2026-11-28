@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Raw, Repository } from 'typeorm';
 import { EventType } from './entities/event-type.entity.js';
 import { Booking } from '../bookings/entities/booking.entity.js';
 import { CreateEventTypeDto } from './dto/create-event-type.dto.js';
@@ -29,9 +29,35 @@ export class EventTypesService {
     return this.eventTypeRepository.findOne({ where: { id } });
   }
 
+  private nameCondition(name: string) {
+    return Raw((alias) => `LOWER(${alias}) = LOWER(:name)`, { name });
+  }
+
+  private isUniqueViolation(error: unknown): boolean {
+    const candidate = error as {
+      code?: string;
+      driverError?: { code?: string };
+    };
+
+    return candidate?.driverError?.code === '23505' || candidate?.code === '23505';
+  }
+
+  private async saveWithConflict(eventType: EventType): Promise<EventType> {
+    const message = 'Event type with this name already exists';
+
+    try {
+      return await this.eventTypeRepository.save(eventType);
+    } catch (error) {
+      if (this.isUniqueViolation(error)) {
+        throw new ConflictException(message);
+      }
+      throw error;
+    }
+  }
+
   async create(dto: CreateEventTypeDto): Promise<EventType> {
     const existing = await this.eventTypeRepository.findOne({
-      where: { name: dto.name },
+      where: { name: this.nameCondition(dto.name) },
     });
 
     if (existing) {
@@ -39,7 +65,7 @@ export class EventTypesService {
     }
 
     const eventType = this.eventTypeRepository.create({ name: dto.name });
-    return this.eventTypeRepository.save(eventType);
+    return this.saveWithConflict(eventType);
   }
 
   async update(id: string, dto: UpdateEventTypeDto): Promise<EventType> {
@@ -51,7 +77,7 @@ export class EventTypesService {
 
     if (dto.name !== undefined && dto.name !== eventType.name) {
       const existing = await this.eventTypeRepository.findOne({
-        where: { name: dto.name },
+        where: { name: this.nameCondition(dto.name) },
       });
 
       if (existing && existing.id !== id) {
@@ -61,7 +87,7 @@ export class EventTypesService {
       eventType.name = dto.name;
     }
 
-    return this.eventTypeRepository.save(eventType);
+    return this.saveWithConflict(eventType);
   }
 
   async remove(id: string): Promise<void> {

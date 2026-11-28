@@ -61,7 +61,7 @@ describe('EventTypesController', () => {
     });
   });
 
-  describe('PUT /event-types/:id', () => {
+  describe('PATCH /event-types/:id', () => {
     it('updates an event type', async () => {
       const dto: UpdateEventTypeDto = { name: 'New Name' };
       service.update.mockResolvedValue({ id: 'et-1', name: 'New Name' });
@@ -105,7 +105,7 @@ describe('EventTypesController', () => {
       expect(metadata).toEqual(['event_types.create']);
     });
 
-    it('PUT has RequirePermissions(event_types.update)', () => {
+    it('PATCH has RequirePermissions(event_types.update)', () => {
       const metadata = Reflect.getMetadata(
         'require_permissions',
         (controller as any).update,

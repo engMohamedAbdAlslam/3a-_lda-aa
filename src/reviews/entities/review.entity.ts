@@ -14,7 +14,6 @@ export class Review {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'user_id', type: 'uuid' })
   @JoinColumn({ name: 'user_id' })
   @ManyToOne(() => User)
   user: User;
@@ -25,7 +24,6 @@ export class Review {
   @Column({ name: 'band_id', type: 'uuid' })
   bandId: string;
 
-  @Column({ name: 'booking_id', type: 'uuid' })
   @JoinColumn({ name: 'booking_id' })
   @ManyToOne(() => Booking)
   booking: Booking;

@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import { FindOperator } from 'typeorm';
 import { EventType } from './entities/event-type.entity.js';
 import { Booking } from '../bookings/entities/booking.entity.js';
 import { EventTypesService } from './event-types.service.js';
@@ -68,6 +69,36 @@ describe('EventTypesService', () => {
 
       await expect(service.create(dto)).rejects.toBeInstanceOf(ConflictException);
     });
+
+    it('creates Concert then rejects concert using LOWER(name)', async () => {
+      eventTypeRepository.findOne.mockResolvedValueOnce(null);
+      eventTypeRepository.create.mockReturnValue({ name: 'Concert' } as EventType);
+      eventTypeRepository.save.mockResolvedValue({ id: 'et-1', name: 'Concert' } as EventType);
+      await expect(service.create({ name: 'Concert' })).resolves.toEqual({
+        id: 'et-1',
+        name: 'Concert',
+      });
+
+      eventTypeRepository.findOne.mockResolvedValueOnce({ id: 'et-1', name: 'Concert' } as EventType);
+      await expect(service.create({ name: 'concert' })).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+
+      const condition = eventTypeRepository.findOne.mock.calls[1][0].where.name;
+      expect(condition).toBeInstanceOf(FindOperator);
+      expect(condition.type).toBe('raw');
+      expect(condition.getSql()).toContain('LOWER(');
+    });
+
+    it('converts a postgres 23505 error on create into ConflictException', async () => {
+      eventTypeRepository.findOne.mockResolvedValue(null);
+      eventTypeRepository.create.mockReturnValue({ name: 'Wedding' } as EventType);
+      eventTypeRepository.save.mockRejectedValue({ driverError: { code: '23505' } });
+
+      await expect(service.create({ name: 'Wedding' })).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
   });
 
   describe('update', () => {
@@ -108,6 +139,31 @@ describe('EventTypesService', () => {
       eventTypeRepository.findOne.mockResolvedValueOnce(existing).mockResolvedValueOnce(other);
 
       await expect(service.update('et-1', dto)).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('rejects PATCH to another type name that differs only by letter case', async () => {
+      const existing = { id: 'et-1', name: 'My Type' } as EventType;
+      const other = { id: 'et-2', name: 'Other Type' } as EventType;
+      eventTypeRepository.findOne.mockResolvedValueOnce(existing).mockResolvedValueOnce(other);
+
+      await expect(service.update('et-1', { name: 'other type' })).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+
+      const condition = eventTypeRepository.findOne.mock.calls[1][0].where.name;
+      expect(condition).toBeInstanceOf(FindOperator);
+      expect(condition.type).toBe('raw');
+      expect(condition.getSql()).toContain('LOWER(');
+    });
+
+    it('converts a postgres 23505 error on update into ConflictException', async () => {
+      const existing = { id: 'et-1', name: 'My Type' } as EventType;
+      eventTypeRepository.findOne.mockResolvedValue(existing);
+      eventTypeRepository.save.mockRejectedValue({ driverError: { code: '23505' } });
+
+      await expect(service.update('et-1', { name: 'My Type' })).rejects.toBeInstanceOf(
+        ConflictException,
+      );
     });
   });
 

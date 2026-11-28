@@ -1,4 +1,4 @@
-import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { Entity, PrimaryColumn } from 'typeorm';
 
 @Entity('booking_songs')
 export class BookingSong {
@@ -7,7 +7,4 @@ export class BookingSong {
 
   @PrimaryColumn({ name: 'song_id', type: 'uuid' })
   songId: string;
-
-  @Column({ name: 'quantity', type: 'int', default: 1 })
-  quantity: number;
 }

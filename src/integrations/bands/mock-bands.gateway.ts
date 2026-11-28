@@ -30,14 +30,14 @@ interface SongFixture {
 }
 
 const BANDS: BandFixture[] = [
-  { id: 'band-1', name: 'فرقة الأعراس' },
+  { id: '6c9ff4d8-5ec0-46ad-9680-926f505ecb6d', name: 'فرقة الأعراس' },
   { id: 'band-2', name: 'فرقة النجوم' },
 ];
 
 const PACKAGES: PackageFixture[] = [
   {
-    id: 'package-1',
-    bandId: 'band-1',
+    id: '6c9ff4d8-5ec0-46ad-9680-926f505ecb6d',
+    bandId: '6c9ff4d8-5ec0-46ad-9680-926f505ecb6d',
     name: 'باقة زفاف أساسية',
     price: 1000,
     durationMinutes: 180,
@@ -65,13 +65,13 @@ const PACKAGES: PackageFixture[] = [
 ];
 
 const ADDONS: AddonFixture[] = [
-  { id: 'addon-1', bandId: 'band-1', name: 'إضاءة إضافية', price: 200 },
+  { id: '6c9ff4d8-5ec0-46ad-9680-926f505ecb6d', bandId: '6c9ff4d8-5ec0-46ad-9680-926f505ecb6d', name: 'إضاءة إضافية', price: 200 },
   { id: 'addon-2', bandId: 'band-1', name: 'نظام صوت محسن', price: 300 },
   { id: 'addon-3', bandId: 'band-2', name: 'إضافة فرقة أخرى', price: 400 },
 ];
 
 const SONGS: SongFixture[] = [
-  { id: 'song-1', bandId: 'band-1', title: 'أغنية 1' },
+  { id: '6c9ff4d8-5ec0-46ad-9680-926f505ecb6d', bandId: '6c9ff4d8-5ec0-46ad-9680-926f505ecb6d', title: 'أغنية 1' },
   { id: 'song-2', bandId: 'band-1', title: 'أغنية 2' },
   { id: 'song-3', bandId: 'band-2', title: 'أغنية من فرقة أخرى' },
   { id: 'song-4', bandId: 'band-2', title: 'أغنية أخرى من فرقة أخرى' },

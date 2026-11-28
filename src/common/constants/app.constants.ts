@@ -23,6 +23,12 @@ export const PAYMENT_TYPES = ['deposit', 'full'] as const;
 export const PAYMENT_STATUSES = ['pending', 'paid', 'failed'] as const;
 export const BOOKING_TYPES = ['package', 'custom'] as const;
 
+export const ADMIN_BOOKING_STATUS_UPDATES = [
+  'confirmed',
+  'rejected',
+  'completed',
+] as const;
+
 export const BOOKING_TRANSITIONS: Record<string, string[]> = {
   pending: ['confirmed', 'rejected', 'cancelled'],
   confirmed: ['completed', 'cancelled'],

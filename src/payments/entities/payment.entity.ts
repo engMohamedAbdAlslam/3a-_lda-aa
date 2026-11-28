@@ -15,7 +15,6 @@ export class Payment {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'booking_id', type: 'uuid' })
   @JoinColumn({ name: 'booking_id' })
   @ManyToOne(() => Booking)
   booking: Booking;
@@ -26,7 +25,7 @@ export class Payment {
   @Column({ name: 'amount', type: 'decimal', precision: 12, scale: 2 })
   amount: number;
 
-  @Column({ type: 'varchar', length: 20 })
+  @Column({ name: 'payment_type', type: 'varchar', length: 20 })
   paymentType: 'deposit' | 'full';
 
   @Column({ type: 'varchar', length: 30 })

@@ -7,8 +7,8 @@ import {
   HttpStatus,
   NotFoundException,
   Param,
+  Patch,
   Post,
-  Put,
   UseGuards,
 } from '@nestjs/common';
 import { EventTypesService } from './event-types.service.js';
@@ -41,7 +41,7 @@ export class EventTypesController {
     return this.eventTypesService.create(dto);
   }
 
-  @Put(':id')
+  @Patch(':id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions('event_types.update')
   async update(

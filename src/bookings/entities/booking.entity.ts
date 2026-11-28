@@ -20,7 +20,6 @@ export class Booking {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'user_id', type: 'uuid' })
   @JoinColumn({ name: 'user_id' })
   @ManyToOne(() => User)
   user: User;
@@ -34,7 +33,6 @@ export class Booking {
   @Column({ name: 'package_id', type: 'uuid', nullable: true })
   packageId: string | null;
 
-  @Column({ name: 'event_type_id', type: 'uuid' })
   @JoinColumn({ name: 'event_type_id' })
   @ManyToOne(() => EventType)
   eventType: EventType;
@@ -42,7 +40,6 @@ export class Booking {
   @Column({ name: 'event_type_id', type: 'uuid' })
   eventTypeId: string;
 
-  @Column({ name: 'status_id', type: 'uuid' })
   @JoinColumn({ name: 'status_id' })
   @ManyToOne(() => BookingStatus)
   status: BookingStatus;
@@ -50,7 +47,7 @@ export class Booking {
   @Column({ name: 'status_id', type: 'uuid' })
   statusId: string;
 
-  @Column({ type: 'varchar', length: 20 })
+  @Column({ type: 'varchar', length: 20,name :'booking_type' })
   bookingType: 'package' | 'custom';
 
   @Column({ name: 'event_date', type: 'date' })
