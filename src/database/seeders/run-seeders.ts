@@ -6,8 +6,10 @@ import { seedAdminUser } from './admin-user.seeder.js';
 import { seedRoles } from './roles.seeder.js';
 import { assignPermissionsToRoles } from './permissions.seeder.js';
 import { seedBands } from './bands.seeder.js';
+import { seedSongs } from './songs.seeder.js';
+import { seedPerformanceTypes } from './performance-types.seeder.js';
 
-type SeedTarget = 'all' | 'roles' | 'admin' | 'permissions' | 'bands';
+type SeedTarget = 'all' | 'roles' | 'admin' | 'permissions' | 'bands' | 'songs' | 'performance-types';
 
 const SEED_TARGETS: SeedTarget[] = [
   'all',
@@ -15,6 +17,8 @@ const SEED_TARGETS: SeedTarget[] = [
   'admin',
   'permissions',
   'bands',
+  'songs',
+  'performance-types',
 ];
 
 async function runSeeders(target: SeedTarget): Promise<void> {
@@ -50,6 +54,18 @@ async function runSeeders(target: SeedTarget): Promise<void> {
         console.log(
           `Bands seeded: ${bands.map((band) => band.name).join(', ')}`,
         );
+      }
+
+      if (target === 'all' || target === 'performance-types') {
+        const performanceTypes = await seedPerformanceTypes(manager);
+        console.log(
+          `Performance types seeded: ${performanceTypes.length}`,
+        );
+      }
+
+      if (target === 'all' || target === 'songs') {
+        const inserted = await seedSongs(manager);
+        console.log(`Songs seeded: ${inserted} new songs`);
       }
     });
   } finally {

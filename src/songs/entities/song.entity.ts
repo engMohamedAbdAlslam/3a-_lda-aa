@@ -8,20 +8,20 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
-import type { Band } from '../../bands/entities/band.entity.js';
+import type { PerformanceType } from '../../performance-types/entities/performance-type.entity.js';
 
 @Entity('songs')
-@Index('IDX_songs_band_id', ['bandId'])
+@Index('IDX_songs_performance_type_id', ['performanceTypeId'])
 export class Song {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'band_id', type: 'uuid' })
-  bandId: string;
+  @Column({ name: 'performance_type_id', type: 'uuid' })
+  performanceTypeId: string;
 
-  @ManyToOne('Band', 'songs', { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'band_id' })
-  band: Relation<Band>;
+  @ManyToOne('PerformanceType', 'songs', { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'performance_type_id' })
+  performanceType: Relation<PerformanceType>;
 
   @Column({ type: 'varchar', length: 200 })
   title: string;

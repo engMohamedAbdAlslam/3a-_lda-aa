@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,6 +9,7 @@ import { Repository } from 'typeorm';
 import { Band } from './entities/band.entity.js';
 import { Song } from '../songs/entities/song.entity.js';
 import { BandMedia } from '../band-media/entities/band-media.entity.js';
+import { PerformanceType } from '../performance-types/entities/performance-type.entity.js';
 import { FindBandsQueryDto } from './dto/find-bands-query.dto.js';
 import { CreateSongDto } from './dto/create-song.dto.js';
 import { BandMediaDto } from './dto/band-media.dto.js';
@@ -21,6 +23,8 @@ export class BandsService {
     private readonly songsRepository: Repository<Song>,
     @InjectRepository(BandMedia)
     private readonly mediaRepository: Repository<BandMedia>,
+    @InjectRepository(PerformanceType)
+    private readonly performanceTypesRepository: Repository<PerformanceType>,
   ) {}
 
   async findAll(query: FindBandsQueryDto) {
@@ -30,6 +34,7 @@ export class BandsService {
       .createQueryBuilder('band')
       .leftJoinAndSelect('band.genre', 'genre')
       .leftJoinAndSelect('band.category', 'category')
+      .leftJoinAndSelect('band.performanceTypes', 'performanceType')
       .orderBy('band.name', 'ASC');
 
     if (genreId) {
@@ -88,33 +93,57 @@ export class BandsService {
         contactType: contact.contactType,
         contactValue: contact.contactValue,
       })),
-      performanceTypes: band.performanceTypes.map((type) => ({
-        id: type.id,
-        name: type.name,
-      })),
     };
   }
 
   async findSongs(bandId: string) {
     await this.ensureBandExists(bandId);
 
-    const songs = await this.songsRepository.find({
-      where: { bandId },
-      order: { title: 'ASC' },
-    });
+    const songs = await this.songsRepository
+      .createQueryBuilder('song')
+      .innerJoinAndSelect('song.performanceType', 'performanceType')
+      .innerJoin(
+        'performanceType.bands',
+        'band',
+        'band.id = :bandId',
+        { bandId },
+      )
+      .orderBy('performanceType.name', 'ASC')
+      .addOrderBy('song.title', 'ASC')
+      .getMany();
 
     return songs.map((song) => ({
       id: song.id,
-      bandId: song.bandId,
       title: song.title,
+      performanceTypeId: song.performanceTypeId,
+      performanceTypeName: song.performanceType.name,
     }));
   }
 
   async createSong(bandId: string, dto: CreateSongDto) {
     await this.ensureBandExists(bandId);
 
+    const performanceType = await this.performanceTypesRepository.findOne({
+      where: { id: dto.performanceTypeId },
+      relations: { bands: true },
+    });
+
+    if (!performanceType) {
+      throw new NotFoundException('Performance type not found');
+    }
+
+    const belongsToBand = performanceType.bands.some(
+      (band) => band.id === bandId,
+    );
+
+    if (!belongsToBand) {
+      throw new BadRequestException(
+        'Performance type does not belong to this band',
+      );
+    }
+
     const song = this.songsRepository.create({
-      bandId,
+      performanceTypeId: performanceType.id,
       title: dto.title,
     });
 
@@ -122,22 +151,32 @@ export class BandsService {
 
     return {
       id: saved.id,
-      bandId: saved.bandId,
       title: saved.title,
+      performanceTypeId: saved.performanceTypeId,
+      performanceTypeName: performanceType.name,
     };
   }
 
   async deleteSong(bandId: string, songId: string): Promise<void> {
     await this.ensureBandExists(bandId);
 
-    const result = await this.songsRepository.delete({
-      id: songId,
-      bandId,
-    });
+    const song = await this.songsRepository
+      .createQueryBuilder('song')
+      .innerJoin('song.performanceType', 'performanceType')
+      .innerJoin(
+        'performanceType.bands',
+        'band',
+        'band.id = :bandId',
+        { bandId },
+      )
+      .where('song.id = :songId', { songId })
+      .getOne();
 
-    if (!result.affected) {
+    if (!song) {
       throw new NotFoundException('Song not found for this band');
     }
+
+    await this.songsRepository.remove(song);
   }
 
   async findMedia(bandId: string) {
@@ -218,6 +257,11 @@ export class BandsService {
       ...(band.category
         ? { category: { id: band.category.id, name: band.category.name } }
         : {}),
+      performanceTypes: (band.performanceTypes ?? []).map((type) => ({
+        id: type.id,
+        name: type.name,
+        description: type.description,
+      })),
     };
   }
 

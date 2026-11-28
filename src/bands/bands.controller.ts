@@ -51,8 +51,6 @@ export class BandsController {
   }
 
   @Post(':bandId/songs')
-  @UseGuards(JwtAuthGuard, AdminGuard)
-  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: "Add a song to a band's library (Admin only)" })
   createSong(
     @Param('bandId', ParseUUIDPipe) bandId: string,

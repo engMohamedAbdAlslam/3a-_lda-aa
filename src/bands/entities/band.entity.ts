@@ -15,7 +15,6 @@ import { Category } from '../../categories/entities/category.entity.js';
 import { BandMedia } from '../../band-media/entities/band-media.entity.js';
 import { BandContact } from '../../band-contacts/entities/band-contact.entity.js';
 import { PerformanceType } from '../../performance-types/entities/performance-type.entity.js';
-import { Song } from '../../songs/entities/song.entity.js';
 
 @Entity('bands')
 export class Band {
@@ -33,6 +32,12 @@ export class Band {
 
   @Column({ name: 'base_price', type: 'numeric', precision: 10, scale: 2, default: 0 })
   basePrice: string;
+
+  @Column({ name: 'member_count', type: 'integer', nullable: true })
+  memberCount: number | null;
+
+  @Column({ name: 'band_composition', type: 'varchar', length: 20, nullable: true })
+  bandComposition: 'male' | 'female' | 'mixed' | null;
 
   @Column({ name: 'genre_id', type: 'uuid', nullable: true })
   genreId: string | null;
@@ -70,9 +75,6 @@ export class Band {
     },
   })
   performanceTypes: PerformanceType[];
-
-  @OneToMany(() => Song, (song) => song.band)
-  songs: Song[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
