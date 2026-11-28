@@ -6,6 +6,13 @@ import { Permission } from './permissions/entities/permission.entity.js';
 import { Role } from './roles/entities/role.entity.js';
 import { User } from './users/entities/user.entity.js';
 import { RefreshToken } from './auth/entities/refresh-token.entity.js';
+import { EventType } from './event-types/entities/event-type.entity.js';
+import { BookingStatus } from './booking-statuses/entities/booking-status.entity.js';
+import { Booking } from './bookings/entities/booking.entity.js';
+import { BookingSong } from './bookings/entities/booking-song.entity.js';
+import { BookingAddon } from './bookings/entities/booking-addon.entity.js';
+import { Payment } from './payments/entities/payment.entity.js';
+import { Review } from './reviews/entities/review.entity.js';
 
 export default new DataSource({
   type: 'postgres',
@@ -25,7 +32,19 @@ export default new DataSource({
     process.env.DB_DATABASE ??
     'oradah_db',
 
-  entities: [User, RefreshToken, Role, Permission],
+  entities: [
+    User,
+    RefreshToken,
+    Role,
+    Permission,
+    EventType,
+    BookingStatus,
+    Booking,
+    BookingSong,
+    BookingAddon,
+    Payment,
+    Review,
+  ],
 
   migrations: ['dist/database/migrations/*.js'],
 

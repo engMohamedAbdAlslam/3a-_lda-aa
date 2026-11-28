@@ -3,16 +3,20 @@ import 'reflect-metadata';
 
 import dataSource from '../../data-source.js';
 import { seedAdminUser } from './admin-user.seeder.js';
+import { seedBookingStatuses } from './booking-statuses.seeder.js';
+import { seedEventTypes } from './event-types.seeder.js';
 import { seedRoles } from './roles.seeder.js';
 import { assignPermissionsToRoles } from './permissions.seeder.js';
 
-type SeedTarget = 'all' | 'roles' | 'admin' | 'permissions';
+type SeedTarget = 'all' | 'roles' | 'admin' | 'permissions' | 'event-types' | 'booking-statuses';
 
 const SEED_TARGETS: SeedTarget[] = [
   'all',
   'roles',
   'admin',
   'permissions',
+  'event-types',
+  'booking-statuses',
 ];
 
 async function runSeeders(target: SeedTarget): Promise<void> {
@@ -41,6 +45,20 @@ async function runSeeders(target: SeedTarget): Promise<void> {
       if (target === 'all' || target === 'permissions') {
         await assignPermissionsToRoles(manager);
         console.log('Permissions seeded and assigned successfully');
+      }
+
+      if (target === 'all' || target === 'event-types') {
+        const eventTypes = await seedEventTypes(manager);
+        console.log(
+          `Event types seeded: ${eventTypes.map((et) => et.name).join(', ')}`,
+        );
+      }
+
+      if (target === 'all' || target === 'booking-statuses') {
+        const statuses = await seedBookingStatuses(manager);
+        console.log(
+          `Booking statuses seeded: ${statuses.map((s) => s.name).join(', ')}`,
+        );
       }
     });
   } finally {
