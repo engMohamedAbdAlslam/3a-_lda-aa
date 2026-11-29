@@ -56,6 +56,31 @@ const PERMISSIONS = [
     code: 'permissions.manage',
     description: 'Manage permissions',
   },
+  {
+    name: 'Create Event Types',
+    code: 'event_types.create',
+    description: 'Create event types',
+  },
+  {
+    name: 'Update Event Types',
+    code: 'event_types.update',
+    description: 'Update event types',
+  },
+  {
+    name: 'Delete Event Types',
+    code: 'event_types.delete',
+    description: 'Delete event types',
+  },
+  {
+    name: 'Read Bookings',
+    code: 'bookings.read',
+    description: 'Read bookings',
+  },
+  {
+    name: 'Update Bookings',
+    code: 'bookings.update',
+    description: 'Update bookings',
+  },
 ] as const;
 
 export async function seedPermissions(

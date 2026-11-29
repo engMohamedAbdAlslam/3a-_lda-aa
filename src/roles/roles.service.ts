@@ -37,4 +37,17 @@ export class RolesService {
 
     return this.rolesRepository.save(role);
   }
+
+  async getPermissionCodes(roleId: string): Promise<string[]> {
+    const role = await this.rolesRepository.findOne({
+      where: { id: roleId },
+      relations: { permissions: true },
+    });
+
+    if (!role) {
+      return [];
+    }
+
+    return role.permissions.map((permission) => permission.code);
+  }
 }

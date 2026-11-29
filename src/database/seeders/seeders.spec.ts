@@ -2,14 +2,26 @@ import * as bcrypt from 'bcrypt';
 import type { EntityManager } from 'typeorm';
 import { Role } from '../../roles/entities/role.entity.js';
 import { User } from '../../users/entities/user.entity.js';
+import { Permission } from '../../permissions/entities/permission.entity.js';
 import { seedAdminUser } from './admin-user.seeder.js';
 import { seedRoles } from './roles.seeder.js';
+import { seedPermissions, assignPermissionsToRoles } from './permissions.seeder.js';
+import { seedEventTypes, EVENT_TYPE_SEED_NAMES } from './event-types.seeder.js';
+import { seedBookingStatuses, BOOKING_STATUS_SEED_NAMES } from './booking-statuses.seeder.js';
+import { EventType } from '../../event-types/entities/event-type.entity.js';
+import { BookingStatus } from '../../booking-statuses/entities/booking-status.entity.js';
 
 interface FakeState {
   roles: Role[];
   users: User[];
+  permissions: Permission[];
+  eventTypes: EventType[];
+  bookingStatuses: BookingStatus[];
   roleSaves: number;
   userSaves: number;
+  permissionSaves: number;
+  eventTypeSaves: number;
+  bookingStatusSaves: number;
 }
 
 function createFakeManager(state: FakeState) {
@@ -43,20 +55,76 @@ function createFakeManager(state: FakeState) {
     }),
   };
 
-  const manager = {
-    getRepository: vi.fn((entity: unknown) =>
-      entity === Role ? rolesRepository : usersRepository,
+  const permissionsRepository = {
+    findOne: vi.fn(async ({ where }: { where: { code?: string } }) =>
+      state.permissions.find((p) => p.code === where.code) ?? null,
     ),
+    create: vi.fn((data: Partial<Permission>) => data as Permission),
+    save: vi.fn(async (permission: Permission) => {
+      const saved = Object.assign(new Permission(), permission, {
+        id: `perm-${state.permissions.length + 1}`,
+      });
+      state.permissions.push(saved);
+      state.permissionSaves += 1;
+      return saved;
+    }),
+  };
+
+  const eventTypesRepository = {
+    findOne: vi.fn(async ({ where }: { where: { name?: string } }) =>
+      state.eventTypes.find((et) => et.name === where.name) ?? null,
+    ),
+    create: vi.fn((data: Partial<EventType>) => data as EventType),
+    save: vi.fn(async (eventType: EventType) => {
+      const saved = Object.assign(new EventType(), eventType, {
+        id: `et-${state.eventTypes.length + 1}`,
+      });
+      state.eventTypes.push(saved);
+      state.eventTypeSaves += 1;
+      return saved;
+    }),
+  };
+
+  const bookingStatusesRepository = {
+    findOne: vi.fn(async ({ where }: { where: { name?: string } }) =>
+      state.bookingStatuses.find((bs) => bs.name === where.name) ?? null,
+    ),
+    create: vi.fn((data: Partial<BookingStatus>) => data as BookingStatus),
+    save: vi.fn(async (bookingStatus: BookingStatus) => {
+      const saved = Object.assign(new BookingStatus(), bookingStatus, {
+        id: `bs-${state.bookingStatuses.length + 1}`,
+      });
+      state.bookingStatuses.push(saved);
+      state.bookingStatusSaves += 1;
+      return saved;
+    }),
+  };
+
+  const manager = {
+    getRepository: vi.fn((entity: unknown) => {
+      if (entity === Role) return rolesRepository;
+      if (entity === User) return usersRepository;
+      if (entity === Permission) return permissionsRepository;
+      if (entity === EventType) return eventTypesRepository;
+      if (entity === BookingStatus) return bookingStatusesRepository;
+      throw new Error(`Unknown repository for ${String(entity)}`);
+    }),
   } as unknown as EntityManager;
 
-  return { manager, rolesRepository, usersRepository };
+  return { manager, rolesRepository, usersRepository, permissionsRepository, eventTypesRepository, bookingStatusesRepository };
 }
 
 const emptyState = (): FakeState => ({
   roles: [],
   users: [],
+  permissions: [],
+  eventTypes: [],
+  bookingStatuses: [],
   roleSaves: 0,
   userSaves: 0,
+  permissionSaves: 0,
+  eventTypeSaves: 0,
+  bookingStatusSaves: 0,
 });
 
 const originalEnv = { ...process.env };
@@ -140,5 +208,48 @@ describe('seeders', () => {
     expect(result?.id).toBe('existing-user');
     expect(state.users).toHaveLength(1);
     expect(state.userSaves).toBe(0);
+  });
+
+  it('creates event types and is idempotent', async () => {
+    const state = emptyState();
+    const { manager } = createFakeManager(state);
+
+    const first = await seedEventTypes(manager);
+    const second = await seedEventTypes(manager);
+
+    expect(first.map((et) => et.name)).toEqual(EVENT_TYPE_SEED_NAMES);
+    expect(second.map((et) => et.id)).toEqual(first.map((et) => et.id));
+    expect(state.eventTypes).toHaveLength(4);
+    expect(state.eventTypeSaves).toBe(4);
+  });
+
+  it('creates booking statuses and is idempotent', async () => {
+    const state = emptyState();
+    const { manager } = createFakeManager(state);
+
+    const first = await seedBookingStatuses(manager);
+    const second = await seedBookingStatuses(manager);
+
+    expect(first.map((bs) => bs.name)).toEqual(BOOKING_STATUS_SEED_NAMES);
+    expect(second.map((bs) => bs.id)).toEqual(first.map((bs) => bs.id));
+    expect(state.bookingStatuses).toHaveLength(5);
+    expect(state.bookingStatusSaves).toBe(5);
+  });
+
+  it('seeds new booking permissions and assigns them to admin', async () => {
+    const state = emptyState();
+    const { manager } = createFakeManager(state);
+
+    const permissions = await seedPermissions(manager);
+    const permissionCodes = permissions.map((p) => p.code);
+
+    expect(permissionCodes).toContain('event_types.create');
+    expect(permissionCodes).toContain('event_types.update');
+    expect(permissionCodes).toContain('event_types.delete');
+    expect(permissionCodes).toContain('bookings.read');
+    expect(permissionCodes).toContain('bookings.update');
+
+    await assignPermissionsToRoles(manager);
+    expect(state.permissionSaves).toBeGreaterThanOrEqual(14);
   });
 });

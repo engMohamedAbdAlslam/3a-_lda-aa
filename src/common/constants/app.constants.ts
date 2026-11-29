@@ -1,0 +1,46 @@
+export const SEEDED_ROLE_NAMES = ['admin', 'user'] as const;
+export type SeededRoleName = (typeof SEEDED_ROLE_NAMES)[number];
+
+export const APP_TIMEZONE = '+03:00';
+export const DEPOSIT_PERCENTAGE = 30;
+
+export const BOOKING_STATUS_NAMES = [
+  'pending',
+  'confirmed',
+  'rejected',
+  'cancelled',
+  'completed',
+] as const;
+
+export const EVENT_TYPE_SEED_NAMES = [
+  'Wedding',
+  'Birthday',
+  'Corporate Event',
+  'Graduation',
+] as const;
+
+export const PAYMENT_TYPES = ['deposit', 'full'] as const;
+export const PAYMENT_STATUSES = ['pending', 'paid', 'failed'] as const;
+export const BOOKING_TYPES = ['package', 'custom'] as const;
+
+export const ADMIN_BOOKING_STATUS_UPDATES = [
+  'confirmed',
+  'rejected',
+  'completed',
+] as const;
+
+export const BOOKING_TRANSITIONS: Record<string, string[]> = {
+  pending: ['confirmed', 'rejected', 'cancelled'],
+  confirmed: ['completed', 'cancelled'],
+  rejected: [],
+  cancelled: [],
+  completed: [],
+} as const;
+
+export const PERMISSION_CODES = {
+  eventTypesCreate: 'event_types.create',
+  eventTypesUpdate: 'event_types.update',
+  eventTypesDelete: 'event_types.delete',
+  bookingsRead: 'bookings.read',
+  bookingsUpdate: 'bookings.update',
+} as const;

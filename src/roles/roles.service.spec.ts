@@ -63,4 +63,32 @@ describe('RolesService', () => {
     expect(created.name).toBe('user');
     expect(repository.save).toHaveBeenCalledTimes(1);
   });
+
+  it('getPermissionCodes returns permission codes for a role', async () => {
+    const roleWithPermissions = {
+      id: 'role-1',
+      name: 'admin',
+      permissions: [
+        { code: 'event_types.create' },
+        { code: 'event_types.update' },
+      ],
+    } as unknown as Role;
+    repository.findOne.mockResolvedValueOnce(roleWithPermissions);
+
+    const codes = await service.getPermissionCodes('role-1');
+
+    expect(codes).toEqual(['event_types.create', 'event_types.update']);
+    expect(repository.findOne).toHaveBeenCalledWith({
+      where: { id: 'role-1' },
+      relations: { permissions: true },
+    });
+  });
+
+  it('getPermissionCodes returns empty array when role is not found', async () => {
+    repository.findOne.mockResolvedValueOnce(null);
+
+    const codes = await service.getPermissionCodes('role-unknown');
+
+    expect(codes).toEqual([]);
+  });
 });

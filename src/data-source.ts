@@ -1,3 +1,11 @@
+import 'reflect-metadata';
+import { DataSource } from 'typeorm';
+
+import { Permission } from './permissions/entities/permission.entity.js';
+import { Role } from './roles/entities/role.entity.js';
+import { User } from './users/entities/user.entity.js';
+import { RefreshToken } from './auth/entities/refresh-token.entity.js';
+
 import { Song } from './songs/entities/song.entity.js';
 import { Band } from './bands/entities/band.entity.js';
 import { Genre } from './genres/entities/genre.entity.js';
@@ -6,13 +14,13 @@ import { BandMedia } from './band-media/entities/band-media.entity.js';
 import { BandContact } from './band-contacts/entities/band-contact.entity.js';
 import { PerformanceType } from './performance-types/entities/performance-type.entity.js';
 
-import 'reflect-metadata';
-import { DataSource } from 'typeorm';
-
-import { Permission } from './permissions/entities/permission.entity.js';
-import { Role } from './roles/entities/role.entity.js';
-import { User } from './users/entities/user.entity.js';
-import { RefreshToken } from './auth/entities/refresh-token.entity.js';
+import { EventType } from './event-types/entities/event-type.entity.js';
+import { BookingStatus } from './booking-statuses/entities/booking-status.entity.js';
+import { Booking } from './bookings/entities/booking.entity.js';
+import { BookingSong } from './bookings/entities/booking-song.entity.js';
+import { BookingAddon } from './bookings/entities/booking-addon.entity.js';
+import { Payment } from './payments/entities/payment.entity.js';
+import { Review } from './reviews/entities/review.entity.js';
 
 export default new DataSource({
   type: 'postgres',
@@ -37,6 +45,7 @@ export default new DataSource({
     RefreshToken,
     Role,
     Permission,
+
     Band,
     Song,
     Genre,
@@ -44,6 +53,14 @@ export default new DataSource({
     BandMedia,
     BandContact,
     PerformanceType,
+
+    EventType,
+    BookingStatus,
+    Booking,
+    BookingSong,
+    BookingAddon,
+    Payment,
+    Review,
   ],
 
   migrations: ['dist/database/migrations/*.js'],
