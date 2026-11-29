@@ -1,3 +1,4 @@
+
 import {
   BadRequestException,
   Injectable,
@@ -13,6 +14,7 @@ import { PerformanceType } from '../performance-types/entities/performance-type.
 import { FindBandsQueryDto } from './dto/find-bands-query.dto.js';
 import { CreateSongDto } from './dto/create-song.dto.js';
 import { BandMediaDto } from './dto/band-media.dto.js';
+import { RedisService } from '../redis/redis.service.js';
 
 @Injectable()
 export class BandsService {
@@ -25,11 +27,37 @@ export class BandsService {
     private readonly mediaRepository: Repository<BandMedia>,
     @InjectRepository(PerformanceType)
     private readonly performanceTypesRepository: Repository<PerformanceType>,
+    private readonly redisService: RedisService,
   ) {}
 
   async findAll(query: FindBandsQueryDto) {
     const { page, limit, genreId, categoryId, search } = query;
 
+    const cacheKey = `bands:list:${JSON.stringify({
+      page,
+      limit,
+      genreId: genreId ?? null,
+      categoryId: categoryId ?? null,
+      search: search ?? null,
+    })}`;
+
+    // Try Redis first
+    try {
+      const cachedResult = await this.redisService.get<{
+        items: ReturnType<BandsService['toBandResponse']>[];
+        page: number;
+        limit: number;
+        total: number;
+      }>(cacheKey);
+
+      if (cachedResult !== null) {
+        return cachedResult;
+      }
+    } catch {
+      // Continue with PostgreSQL if Redis is unavailable
+    }
+
+    // Get data from PostgreSQL
     const qb = this.bandsRepository
       .createQueryBuilder('band')
       .leftJoinAndSelect('band.genre', 'genre')
@@ -56,12 +84,21 @@ export class BandsService {
       .take(limit)
       .getManyAndCount();
 
-    return {
+    const result = {
       items: bands.map((band) => this.toBandResponse(band)),
       page,
       limit,
       total,
     };
+
+    // Save result in Redis for 5 minutes
+    try {
+      await this.redisService.set(cacheKey, result, 300);
+    } catch {
+      // Do not fail the API if caching fails
+    }
+
+    return result;
   }
 
   async findOne(bandId: string) {

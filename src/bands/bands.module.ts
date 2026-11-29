@@ -12,9 +12,10 @@ import { PerformanceType } from '../performance-types/entities/performance-type.
 import { BandsController } from './bands.controller.js';
 import { BandsService } from './bands.service.js';
 import { AdminGuard } from '../common/guards/admin.guard.js';
-
+import { RedisModule } from '../redis/redis.module.js';
 @Module({
   imports: [
+    RedisModule,
     TypeOrmModule.forFeature([
       Band,
       Song,

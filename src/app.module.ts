@@ -10,7 +10,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { PermissionsModule } from './permissions/permissions.module.js';
 import { RolesModule } from './roles/roles.module.js';
 import { BandsModule } from './bands/bands.module.js';
-
+import { RedisModule } from './redis/redis.module.js';
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
