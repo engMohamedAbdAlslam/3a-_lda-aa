@@ -1,114 +1,55 @@
 import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-  UseGuards,
+  Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards,
 } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiParam,
-  ApiTags,
-} from '@nestjs/swagger';
-
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { BandsService } from './bands.service.js';
-import { FindBandsQueryDto } from './dto/find-bands-query.dto.js';
-import { CreateSongDto } from './dto/create-song.dto.js';
-import { BandMediaDto } from './dto/band-media.dto.js';
+import { CreateBandDto } from './dto/create-band.dto.js';
+import { UpdateBandDto } from './dto/update-band.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { AdminGuard } from '../common/guards/admin.guard.js';
+import { PermissionsGuard } from '../common/guards/permissions.guard.js';
+import { RequirePermissions } from '../common/decorators/require-permissions.decorator.js';
 
 @ApiTags('Bands')
+@ApiBearerAuth()
 @Controller('bands')
 export class BandsController {
   constructor(private readonly bandsService: BandsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Browse bands' })
-  findAll(@Query() query: FindBandsQueryDto) {
-    return this.bandsService.findAll(query);
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'List bands' })
+  findAll() {
+    return this.bandsService.findAll();
   }
 
-  @Get(':bandId')
-  @ApiOperation({ summary: 'Get band details' })
-  @ApiParam({ name: 'bandId', format: 'uuid' })
-  findOne(@Param('bandId', ParseUUIDPipe) bandId: string) {
-    return this.bandsService.findOne(bandId);
+  @Get(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Get band details with media, songs, packages and addons' })
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.bandsService.findOne(id);
   }
 
-  @Get(':bandId/songs')
-  @ApiOperation({ summary: "List a band's songs" })
-  findSongs(@Param('bandId', ParseUUIDPipe) bandId: string) {
-    return this.bandsService.findSongs(bandId);
+  @Post()
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('bands.create')
+  create(@Body() dto: CreateBandDto) {
+    return this.bandsService.create(dto);
   }
 
-  @Post(':bandId/songs')
-  @ApiOperation({ summary: "Add a song to a band's library (Admin only)" })
-  createSong(
-    @Param('bandId', ParseUUIDPipe) bandId: string,
-    @Body() dto: CreateSongDto,
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('bands.update')
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateBandDto,
   ) {
-    return this.bandsService.createSong(bandId, dto);
+    return this.bandsService.update(id, dto);
   }
 
-  @Delete(':bandId/songs/:songId')
-  @UseGuards(JwtAuthGuard, AdminGuard)
-  @ApiBearerAuth('access-token')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Remove a song (Admin only)' })
-  deleteSong(
-    @Param('bandId', ParseUUIDPipe) bandId: string,
-    @Param('songId', ParseUUIDPipe) songId: string,
-  ): Promise<void> {
-    return this.bandsService.deleteSong(bandId, songId);
-  }
-
-  @Get(':bandId/media')
-  @ApiOperation({ summary: "List a band's media gallery" })
-  findMedia(@Param('bandId', ParseUUIDPipe) bandId: string) {
-    return this.bandsService.findMedia(bandId);
-  }
-
-  @Post(':bandId/media')
-  @UseGuards(JwtAuthGuard, AdminGuard)
-  @ApiBearerAuth('access-token')
-  @ApiOperation({ summary: 'Add media to a band (Admin only)' })
-  createMedia(
-    @Param('bandId', ParseUUIDPipe) bandId: string,
-    @Body() dto: BandMediaDto,
-  ) {
-    return this.bandsService.createMedia(bandId, dto);
-  }
-
-  @Patch(':bandId/media/:mediaId')
-  @UseGuards(JwtAuthGuard, AdminGuard)
-  @ApiBearerAuth('access-token')
-  @ApiOperation({ summary: 'Update band media (Admin only)' })
-  updateMedia(
-    @Param('bandId', ParseUUIDPipe) bandId: string,
-    @Param('mediaId', ParseUUIDPipe) mediaId: string,
-    @Body() dto: BandMediaDto,
-  ) {
-    return this.bandsService.updateMedia(bandId, mediaId, dto);
-  }
-
-  @Delete(':bandId/media/:mediaId')
-  @UseGuards(JwtAuthGuard, AdminGuard)
-  @ApiBearerAuth('access-token')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Remove band media (Admin only)' })
-  deleteMedia(
-    @Param('bandId', ParseUUIDPipe) bandId: string,
-    @Param('mediaId', ParseUUIDPipe) mediaId: string,
-  ): Promise<void> {
-    return this.bandsService.deleteMedia(bandId, mediaId);
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('bands.delete')
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.bandsService.remove(id);
   }
 }

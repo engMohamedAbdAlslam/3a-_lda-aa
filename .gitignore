@@ -57,3 +57,9 @@ pids
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Local temporary files
+.env.save
+.mcp.json
+/oradah-platform-api@0.0.1
+/vitest

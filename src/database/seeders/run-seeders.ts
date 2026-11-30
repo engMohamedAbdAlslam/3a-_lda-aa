@@ -4,13 +4,10 @@ import dataSource from '../../data-source.js';
 
 import { seedAdminUser } from './admin-user.seeder.js';
 import { seedBookingStatuses } from './booking-statuses.seeder.js';
+import { seedBands } from './bands.seeder.js';
 import { seedEventTypes } from './event-types.seeder.js';
 import { seedRoles } from './roles.seeder.js';
 import { assignPermissionsToRoles } from './permissions.seeder.js';
-
-import { seedBands } from './bands.seeder.js';
-import { seedSongs } from './songs.seeder.js';
-import { seedPerformanceTypes } from './performance-types.seeder.js';
 
 type SeedTarget =
   | 'all'
@@ -19,9 +16,7 @@ type SeedTarget =
   | 'permissions'
   | 'event-types'
   | 'booking-statuses'
-  | 'bands'
-  | 'songs'
-  | 'performance-types';
+  | 'bands';
 
 const SEED_TARGETS: SeedTarget[] = [
   'all',
@@ -31,8 +26,6 @@ const SEED_TARGETS: SeedTarget[] = [
   'event-types',
   'booking-statuses',
   'bands',
-  'songs',
-  'performance-types',
 ];
 
 async function runSeeders(target: SeedTarget): Promise<void> {
@@ -70,30 +63,16 @@ async function runSeeders(target: SeedTarget): Promise<void> {
         );
       }
 
+      if (target === 'all' || target === 'bands') {
+        const band = await seedBands(manager);
+        console.log(`Default band ready: ${band.name}`);
+      }
+
       if (target === 'all' || target === 'booking-statuses') {
         const statuses = await seedBookingStatuses(manager);
         console.log(
           `Booking statuses seeded: ${statuses.map((status) => status.name).join(', ')}`,
         );
-      }
-
-      if (target === 'all' || target === 'bands') {
-        const bands = await seedBands(manager);
-        console.log(
-          `Bands seeded: ${bands.map((band) => band.name).join(', ')}`,
-        );
-      }
-
-      if (target === 'all' || target === 'performance-types') {
-        const performanceTypes = await seedPerformanceTypes(manager);
-        console.log(
-          `Performance types seeded: ${performanceTypes.length}`,
-        );
-      }
-
-      if (target === 'all' || target === 'songs') {
-        const inserted = await seedSongs(manager);
-        console.log(`Songs seeded: ${inserted} new songs`);
       }
     });
   } finally {

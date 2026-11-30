@@ -1,3 +1,4 @@
+
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -24,7 +25,7 @@ function makeUser(role: Role, passwordHash: string): User {
     isActive: true,
     createdAt: new Date(),
     updatedAt: new Date(),
-  };
+  } as User;
 }
 
 describe('AuthService', () => {
@@ -35,14 +36,20 @@ describe('AuthService', () => {
     findById: vi.fn(),
     create: vi.fn(),
   };
-  const rolesService = { findByName: vi.fn() };
+
+  const rolesService = {
+    findByName: vi.fn(),
+  };
+
   const jwtService = {
     signAsync: vi.fn(async () => 'signed-token'),
     verifyAsync: vi.fn(),
   };
+
   const configService = {
     getOrThrow: vi.fn(() => 'test-secret'),
   };
+
   const refreshTokensRepository = {
     create: vi.fn((data: Partial<RefreshToken>) => data as RefreshToken),
     save: vi.fn(async (token: RefreshToken) => token),
@@ -51,6 +58,7 @@ describe('AuthService', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+
     refreshTokensRepository.find.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
@@ -72,6 +80,7 @@ describe('AuthService', () => {
 
   it('assigns the user role on register and signs a minimal payload', async () => {
     rolesService.findByName.mockResolvedValue(userRole);
+
     usersService.create.mockImplementation(
       async (data: Partial<User>) =>
         Object.assign(new User(), makeUser(userRole, 'hash'), data),
@@ -84,6 +93,7 @@ describe('AuthService', () => {
     });
 
     expect(rolesService.findByName).toHaveBeenCalledWith('user');
+
     expect(usersService.create).toHaveBeenCalledWith(
       expect.objectContaining({
         phone: '0999999999',
@@ -91,7 +101,12 @@ describe('AuthService', () => {
         fullName: 'New User',
       }),
     );
-    expect(result.user).toMatchObject({ id: 'user-1', role: 'user' });
+
+    expect(result.user).toMatchObject({
+      id: 'user-1',
+      role: 'user',
+    });
+
     expect(jwtService.signAsync).toHaveBeenCalledWith(
       { sub: 'user-1' },
       expect.anything(),
@@ -112,6 +127,7 @@ describe('AuthService', () => {
 
   it('logs in an admin and exposes the role name', async () => {
     const passwordHash = await bcrypt.hash('password123', 4);
+
     usersService.findByPhone.mockResolvedValue(
       makeUser(adminRole, passwordHash),
     );
@@ -122,6 +138,7 @@ describe('AuthService', () => {
     });
 
     expect(result.user).toMatchObject({ role: 'admin' });
+
     expect(jwtService.signAsync).toHaveBeenCalledWith(
       { sub: 'user-1' },
       expect.anything(),
@@ -131,8 +148,13 @@ describe('AuthService', () => {
   it('keeps refresh working with a sub-only token payload', async () => {
     const passwordHash = await bcrypt.hash('password123', 4);
     const token = 'refresh-token';
+
     jwtService.verifyAsync.mockResolvedValue({ sub: 'user-1' });
-    usersService.findById.mockResolvedValue(makeUser(userRole, passwordHash));
+
+    usersService.findById.mockResolvedValue(
+      makeUser(userRole, passwordHash),
+    );
+
     refreshTokensRepository.find.mockResolvedValue([
       {
         id: 'token-1',
@@ -146,8 +168,11 @@ describe('AuthService', () => {
     const result = await service.refresh(token);
 
     expect(result.user).toMatchObject({ role: 'user' });
+
     expect(refreshTokensRepository.save).toHaveBeenCalledWith(
-      expect.objectContaining({ revokedAt: expect.any(Date) }),
+      expect.objectContaining({
+        revokedAt: expect.any(Date),
+      }),
     );
   });
 
@@ -159,5 +184,56 @@ describe('AuthService', () => {
     await expect(service.getMe('user-1')).resolves.toMatchObject({
       role: 'admin',
     });
+  });
+
+  it('revokes all matching records when duplicate refresh tokens exist', async () => {
+    const passwordHash = await bcrypt.hash('password123', 4);
+    const token = 'duplicate-refresh-token';
+
+    const tokenHash1 = await bcrypt.hash(token, 4);
+    const tokenHash2 = await bcrypt.hash(token, 4);
+
+    jwtService.verifyAsync.mockResolvedValue({ sub: 'user-1' });
+
+    usersService.findById.mockResolvedValue(
+      makeUser(userRole, passwordHash),
+    );
+
+    refreshTokensRepository.find.mockResolvedValue([
+      {
+        id: 'token-1',
+        tokenHash: tokenHash1,
+        userId: 'user-1',
+        expiresAt: new Date(Date.now() + 60_000),
+        revokedAt: null,
+      } as RefreshToken,
+      {
+        id: 'token-2',
+        tokenHash: tokenHash2,
+        userId: 'user-1',
+        expiresAt: new Date(Date.now() + 60_000),
+        revokedAt: null,
+      } as RefreshToken,
+    ]);
+
+    await service.refresh(token);
+
+    expect(refreshTokensRepository.save).toHaveBeenCalledTimes(3);
+
+    expect(refreshTokensRepository.save).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        id: 'token-1',
+        revokedAt: expect.any(Date),
+      }),
+    );
+
+    expect(refreshTokensRepository.save).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        id: 'token-2',
+        revokedAt: expect.any(Date),
+      }),
+    );
   });
 });

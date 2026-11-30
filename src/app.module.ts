@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { createObserveModule } from '@nestjs/observe';
+import { PrometheusModule } from '@willsoto/nestjs-prometheus';
 
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -9,12 +10,12 @@ import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { PermissionsModule } from './permissions/permissions.module.js';
 import { RolesModule } from './roles/roles.module.js';
-import { BandsModule } from './bands/bands.module.js';
 import { EventTypesModule } from './event-types/event-types.module.js';
 import { BookingStatusesModule } from './booking-statuses/booking-statuses.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
+import { BandsModule } from './bands/bands.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -46,6 +47,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       },
     }),
 
+    PrometheusModule.register(),
+
     ObserveModule.forRoot({
       appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
@@ -56,10 +59,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     RolesModule,
     PermissionsModule,
-    BandsModule,
     EventTypesModule,
     BookingStatusesModule,
     BookingsModule,
+    BandsModule,
     PaymentsModule,
     ReviewsModule,
   ],

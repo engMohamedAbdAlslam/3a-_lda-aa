@@ -1,20 +1,12 @@
 import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  JoinColumn,
-  JoinTable,
-  ManyToMany,
-  ManyToOne,
-  OneToMany,
-  PrimaryGeneratedColumn,
-  UpdateDateColumn,
+  Column, CreateDateColumn, Entity, ManyToMany, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn, JoinTable,
 } from 'typeorm';
-import { Genre } from '../../genres/entities/genre.entity.js';
-import { Category } from '../../categories/entities/category.entity.js';
-import { BandMedia } from '../../band-media/entities/band-media.entity.js';
-import { BandContact } from '../../band-contacts/entities/band-contact.entity.js';
-import { PerformanceType } from '../../performance-types/entities/performance-type.entity.js';
+import { BandMedia } from './band-media.entity.js';
+import { Song } from './song.entity.js';
+import { BandPackage } from './band-package.entity.js';
+import { Addon } from './addon.entity.js';
+import { BandContact } from './band-contact.entity.js';
+import { PerformanceType } from './performance-type.entity.js';
 
 @Entity('bands')
 export class Band {
@@ -33,36 +25,34 @@ export class Band {
   @Column({ name: 'base_price', type: 'numeric', precision: 10, scale: 2, default: 0 })
   basePrice: string;
 
-  @Column({ name: 'member_count', type: 'integer', nullable: true })
-  memberCount: number | null;
-
-  @Column({ name: 'band_composition', type: 'varchar', length: 20, nullable: true })
-  bandComposition: 'male' | 'female' | 'mixed' | null;
-
   @Column({ name: 'genre_id', type: 'uuid', nullable: true })
   genreId: string | null;
-
-  @ManyToOne(() => Genre, (genre) => genre.bands, {
-    nullable: true,
-    onDelete: 'SET NULL',
-  })
-  @JoinColumn({ name: 'genre_id' })
-  genre: Genre | null;
 
   @Column({ name: 'category_id', type: 'uuid', nullable: true })
   categoryId: string | null;
 
-  @ManyToOne(() => Category, (category) => category.bands, {
-    nullable: true,
-    onDelete: 'SET NULL',
-  })
-  @JoinColumn({ name: 'category_id' })
-  category: Category | null;
+  @Column({ name: 'band_composition', type: 'text', nullable: true })
+  bandComposition: string | null;
 
-  @OneToMany(() => BandMedia, (media) => media.band)
+  @Column({ name: 'member_count', type: 'int', nullable: true })
+  memberCount: number | null;
+
+  @Column({ type: 'jsonb', default: () => "'{}'::jsonb" })
+  properties: Record<string, unknown>;
+
+  @OneToMany(() => BandMedia, (media) => media.band, { cascade: true })
   media: BandMedia[];
 
-  @OneToMany(() => BandContact, (contact) => contact.band)
+  @OneToMany(() => Song, (song) => song.band, { cascade: true })
+  songs: Song[];
+
+  @OneToMany(() => BandPackage, (item) => item.band, { cascade: true })
+  packages: BandPackage[];
+
+  @OneToMany(() => Addon, (item) => item.band, { cascade: true })
+  addons: Addon[];
+
+  @OneToMany(() => BandContact, (item) => item.band, { cascade: true })
   contacts: BandContact[];
 
   @ManyToMany(() => PerformanceType, (type) => type.bands)

@@ -1,32 +1,25 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-
+import { RolesModule } from '../roles/roles.module.js';
 import { Band } from './entities/band.entity.js';
-import { Song } from '../songs/entities/song.entity.js';
-import { Genre } from '../genres/entities/genre.entity.js';
-import { Category } from '../categories/entities/category.entity.js';
-import { BandMedia } from '../band-media/entities/band-media.entity.js';
-import { BandContact } from '../band-contacts/entities/band-contact.entity.js';
-import { PerformanceType } from '../performance-types/entities/performance-type.entity.js';
-
+import { BandMedia } from './entities/band-media.entity.js';
+import { Song } from './entities/song.entity.js';
+import { BandPackage } from './entities/band-package.entity.js';
+import { Addon } from './entities/addon.entity.js';
+import { BandContact } from './entities/band-contact.entity.js';
+import { PerformanceType } from './entities/performance-type.entity.js';
 import { BandsController } from './bands.controller.js';
 import { BandsService } from './bands.service.js';
-import { AdminGuard } from '../common/guards/admin.guard.js';
-import { RedisModule } from '../redis/redis.module.js';
+
 @Module({
   imports: [
-    RedisModule,
     TypeOrmModule.forFeature([
-      Band,
-      Song,
-      Genre,
-      Category,
-      BandMedia,
-      BandContact,
-      PerformanceType,
+      Band, BandMedia, Song, BandPackage, Addon, BandContact, PerformanceType,
     ]),
+    RolesModule,
   ],
   controllers: [BandsController],
-  providers: [BandsService, AdminGuard],
+  providers: [BandsService],
+  exports: [BandsService],
 })
 export class BandsModule {}

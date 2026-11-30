@@ -72,6 +72,21 @@ const PERMISSIONS = [
     description: 'Delete event types',
   },
   {
+    name: 'Create Bands',
+    code: 'bands.create',
+    description: 'Create bands and their card content',
+  },
+  {
+    name: 'Update Bands',
+    code: 'bands.update',
+    description: 'Update bands and their card content',
+  },
+  {
+    name: 'Delete Bands',
+    code: 'bands.delete',
+    description: 'Delete bands',
+  },
+  {
     name: 'Read Bookings',
     code: 'bookings.read',
     description: 'Read bookings',

@@ -1,113 +1,69 @@
-
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import { Band } from './entities/band.entity.js';
-import { Song } from '../songs/entities/song.entity.js';
-import { BandMedia } from '../band-media/entities/band-media.entity.js';
-import { PerformanceType } from '../performance-types/entities/performance-type.entity.js';
-import { FindBandsQueryDto } from './dto/find-bands-query.dto.js';
-import { CreateSongDto } from './dto/create-song.dto.js';
-import { BandMediaDto } from './dto/band-media.dto.js';
-import { RedisService } from '../redis/redis.service.js';
+import { BandMedia } from './entities/band-media.entity.js';
+import { Song } from './entities/song.entity.js';
+import { BandPackage } from './entities/band-package.entity.js';
+import { Addon } from './entities/addon.entity.js';
+import { BandContact } from './entities/band-contact.entity.js';
+import { PerformanceType } from './entities/performance-type.entity.js';
+
+import { CreateBandDto } from './dto/create-band.dto.js';
+import { UpdateBandDto } from './dto/update-band.dto.js';
 
 @Injectable()
 export class BandsService {
   constructor(
     @InjectRepository(Band)
     private readonly bandsRepository: Repository<Band>,
-    @InjectRepository(Song)
-    private readonly songsRepository: Repository<Song>,
+
     @InjectRepository(BandMedia)
     private readonly mediaRepository: Repository<BandMedia>,
+
+    @InjectRepository(Song)
+    private readonly songsRepository: Repository<Song>,
+
+    @InjectRepository(BandPackage)
+    private readonly packagesRepository: Repository<BandPackage>,
+
+    @InjectRepository(Addon)
+    private readonly addonsRepository: Repository<Addon>,
+
+    @InjectRepository(BandContact)
+    private readonly contactsRepository: Repository<BandContact>,
+
     @InjectRepository(PerformanceType)
     private readonly performanceTypesRepository: Repository<PerformanceType>,
-    private readonly redisService: RedisService,
   ) {}
 
-  async findAll(query: FindBandsQueryDto) {
-    const { page, limit, genreId, categoryId, search } = query;
-
-    const cacheKey = `bands:list:${JSON.stringify({
-      page,
-      limit,
-      genreId: genreId ?? null,
-      categoryId: categoryId ?? null,
-      search: search ?? null,
-    })}`;
-
-    // Try Redis first
-    try {
-      const cachedResult = await this.redisService.get<{
-        items: ReturnType<BandsService['toBandResponse']>[];
-        page: number;
-        limit: number;
-        total: number;
-      }>(cacheKey);
-
-      if (cachedResult !== null) {
-        return cachedResult;
-      }
-    } catch {
-      // Continue with PostgreSQL if Redis is unavailable
-    }
-
-    // Get data from PostgreSQL
-    const qb = this.bandsRepository
-      .createQueryBuilder('band')
-      .leftJoinAndSelect('band.genre', 'genre')
-      .leftJoinAndSelect('band.category', 'category')
-      .leftJoinAndSelect('band.performanceTypes', 'performanceType')
-      .orderBy('band.name', 'ASC');
-
-    if (genreId) {
-      qb.andWhere('band.genreId = :genreId', { genreId });
-    }
-
-    if (categoryId) {
-      qb.andWhere('band.categoryId = :categoryId', { categoryId });
-    }
-
-    if (search) {
-      qb.andWhere('band.name ILIKE :search', {
-        search: `%${search}%`,
-      });
-    }
-
-    const [bands, total] = await qb
-      .skip((page - 1) * limit)
-      .take(limit)
-      .getManyAndCount();
-
-    const result = {
-      items: bands.map((band) => this.toBandResponse(band)),
-      page,
-      limit,
-      total,
-    };
-
-    // Save result in Redis for 5 minutes
-    try {
-      await this.redisService.set(cacheKey, result, 300);
-    } catch {
-      // Do not fail the API if caching fails
-    }
-
-    return result;
-  }
-
-  async findOne(bandId: string) {
-    const band = await this.bandsRepository.findOne({
-      where: { id: bandId },
+  async findAll(): Promise<Band[]> {
+    return this.bandsRepository.find({
       relations: {
-        genre: true,
-        category: true,
         media: true,
+        songs: true,
+        packages: true,
+        addons: true,
+        contacts: true,
+        performanceTypes: true,
+      },
+      order: { createdAt: 'DESC' },
+    });
+  }
+  async findOne(id: string): Promise<Band> {
+    const band = await this.bandsRepository.findOne({
+      where: { id },
+      relations: {
+        media: true,
+        songs: true,
+        packages: true,
+        addons: true,
         contacts: true,
         performanceTypes: true,
       },
@@ -117,197 +73,222 @@ export class BandsService {
       throw new NotFoundException('Band not found');
     }
 
-    return {
-      ...this.toBandResponse(band),
-      media: band.media.map((media) => ({
-        id: media.id,
-        bandId: media.bandId,
-        mediaUrl: media.mediaUrl,
-        mediaType: media.mediaType,
-      })),
-      contacts: band.contacts.map((contact) => ({
-        id: contact.id,
-        contactType: contact.contactType,
-        contactValue: contact.contactValue,
-      })),
-    };
+    return band;
   }
 
-  async findSongs(bandId: string) {
-    await this.ensureBandExists(bandId);
+  private validateMedia(media?: CreateBandDto['media']): void {
+    if (!media) return;
 
-    const songs = await this.songsRepository
-      .createQueryBuilder('song')
-      .innerJoinAndSelect('song.performanceType', 'performanceType')
-      .innerJoin(
-        'performanceType.bands',
-        'band',
-        'band.id = :bandId',
-        { bandId },
-      )
-      .orderBy('performanceType.name', 'ASC')
-      .addOrderBy('song.title', 'ASC')
-      .getMany();
+    const images = media.filter((item) => item.mediaType === 'image').length;
+    const videos = media.filter((item) => item.mediaType === 'video').length;
 
-    return songs.map((song) => ({
-      id: song.id,
-      title: song.title,
-      performanceTypeId: song.performanceTypeId,
-      performanceTypeName: song.performanceType.name,
-    }));
-  }
-
-  async createSong(bandId: string, dto: CreateSongDto) {
-    await this.ensureBandExists(bandId);
-
-    const performanceType = await this.performanceTypesRepository.findOne({
-      where: { id: dto.performanceTypeId },
-      relations: { bands: true },
-    });
-
-    if (!performanceType) {
-      throw new NotFoundException('Performance type not found');
+    if (media.some((item) => !['image', 'video'].includes(item.mediaType))) {
+      throw new ConflictException('Media type must be image or video');
     }
 
-    const belongsToBand = performanceType.bands.some(
-      (band) => band.id === bandId,
-    );
+    if (images > 3) {
+      throw new ConflictException('A band can have up to 3 images');
+    }
 
-    if (!belongsToBand) {
-      throw new BadRequestException(
-        'Performance type does not belong to this band',
+    if (videos > 1) {
+      throw new ConflictException('A band can have only 1 video');
+    }
+  }
+
+  private async resolvePerformanceTypes(ids?: string[]): Promise<PerformanceType[]> {
+    if (!ids?.length) return [];
+
+    const types = await this.performanceTypesRepository.findBy({
+      id: In(ids),
+    });
+
+    if (types.length !== new Set(ids).size) {
+      throw new BadRequestException('One or more performance types were not found');
+    }
+
+    return types;
+  }
+
+  async create(dto: CreateBandDto): Promise<Band> {
+    this.validateMedia(dto.media);
+
+    const performanceTypes = await this.resolvePerformanceTypes(dto.performanceTypeIds);
+
+    const band = this.bandsRepository.create({
+      name: dto.name,
+      description: dto.description,
+      bandType: dto.bandType,
+      basePrice: String(dto.basePrice ?? 0),
+      genreId: dto.genreId ?? null,
+      categoryId: dto.categoryId ?? null,
+      bandComposition: dto.bandComposition ?? null,
+      memberCount: dto.memberCount ?? null,
+      properties: dto.properties ?? {},
+      performanceTypes,
+    });
+
+    const saved = await this.bandsRepository.save(band);
+
+    await this.saveChildren(saved.id, dto);
+
+    return this.findOne(saved.id);
+  }
+
+  private async saveChildren(
+    bandId: string,
+    dto: CreateBandDto,
+  ): Promise<void> {
+    if (dto.media?.length) {
+      await this.mediaRepository.save(
+        dto.media.map((item) =>
+          this.mediaRepository.create({ ...item, bandId }),
+        ),
       );
     }
 
-    const song = this.songsRepository.create({
-      performanceTypeId: performanceType.id,
-      title: dto.title,
-    });
-
-    const saved = await this.songsRepository.save(song);
-
-    return {
-      id: saved.id,
-      title: saved.title,
-      performanceTypeId: saved.performanceTypeId,
-      performanceTypeName: performanceType.name,
-    };
-  }
-
-  async deleteSong(bandId: string, songId: string): Promise<void> {
-    await this.ensureBandExists(bandId);
-
-    const song = await this.songsRepository
-      .createQueryBuilder('song')
-      .innerJoin('song.performanceType', 'performanceType')
-      .innerJoin(
-        'performanceType.bands',
-        'band',
-        'band.id = :bandId',
-        { bandId },
-      )
-      .where('song.id = :songId', { songId })
-      .getOne();
-
-    if (!song) {
-      throw new NotFoundException('Song not found for this band');
+    if (dto.songs?.length) {
+      await this.songsRepository.save(
+        dto.songs.map((item) =>
+          this.songsRepository.create({ ...item, bandId }),
+        ),
+      );
     }
 
-    await this.songsRepository.remove(song);
-  }
-
-  async findMedia(bandId: string) {
-    await this.ensureBandExists(bandId);
-
-    const media = await this.mediaRepository.find({
-      where: { bandId },
-      order: { createdAt: 'DESC' },
-    });
-
-    return media.map((item) => this.toMediaResponse(item));
-  }
-
-  async createMedia(bandId: string, dto: BandMediaDto) {
-    await this.ensureBandExists(bandId);
-
-    const media = this.mediaRepository.create({
-      bandId,
-      mediaUrl: dto.mediaUrl,
-      mediaType: dto.mediaType,
-    });
-
-    const saved = await this.mediaRepository.save(media);
-    return this.toMediaResponse(saved);
-  }
-
-  async updateMedia(
-    bandId: string,
-    mediaId: string,
-    dto: BandMediaDto,
-  ) {
-    const media = await this.mediaRepository.findOne({
-      where: { id: mediaId, bandId },
-    });
-
-    if (!media) {
-      throw new NotFoundException('Media not found for this band');
+    if (dto.packages?.length) {
+      await this.packagesRepository.save(
+        dto.packages.map((item) =>
+          this.packagesRepository.create({
+            ...item,
+            bandId,
+            price: String(item.price),
+            includedSongsCount: item.includedSongsCount ?? 0,
+          }),
+        ),
+      );
     }
 
-    media.mediaUrl = dto.mediaUrl;
-    media.mediaType = dto.mediaType;
+    if (dto.addons?.length) {
+      await this.addonsRepository.save(
+        dto.addons.map((item) =>
+          this.addonsRepository.create({
+            ...item,
+            bandId,
+            price: String(item.price),
+          }),
+        ),
+      );
+    }
 
-    const saved = await this.mediaRepository.save(media);
-    return this.toMediaResponse(saved);
-  }
-
-  async deleteMedia(bandId: string, mediaId: string): Promise<void> {
-    const result = await this.mediaRepository.delete({
-      id: mediaId,
-      bandId,
-    });
-
-    if (!result.affected) {
-      throw new NotFoundException('Media not found for this band');
+    if (dto.contacts?.length) {
+      await this.contactsRepository.save(
+        dto.contacts.map((item) =>
+          this.contactsRepository.create({ ...item, bandId }),
+        ),
+      );
     }
   }
 
-  private async ensureBandExists(bandId: string): Promise<void> {
-    const exists = await this.bandsRepository.exists({
-      where: { id: bandId },
-    });
+  async update(id: string, dto: UpdateBandDto): Promise<Band> {
+    const band = await this.findOne(id);
 
-    if (!exists) {
-      throw new NotFoundException('Band not found');
+    this.validateMedia(dto.media);
+
+    const {
+      media,
+      songs,
+      packages,
+      addons,
+      contacts,
+      performanceTypeIds,
+      ...fields
+    } = dto;
+
+    Object.assign(band, fields);
+
+    if (performanceTypeIds !== undefined) {
+      band.performanceTypes = await this.resolvePerformanceTypes(performanceTypeIds);
     }
+
+    if (dto.basePrice !== undefined) {
+      band.basePrice = String(dto.basePrice);
+    }
+
+    await this.bandsRepository.save(band);
+
+    if (media !== undefined) {
+      await this.mediaRepository.delete({ bandId: id });
+
+      if (media.length) {
+        await this.mediaRepository.save(
+          media.map((item) =>
+            this.mediaRepository.create({ ...item, bandId: id }),
+          ),
+        );
+      }
+    }
+
+    if (songs !== undefined) {
+      await this.songsRepository.delete({ bandId: id });
+
+      if (songs.length) {
+        await this.songsRepository.save(
+          songs.map((item) =>
+            this.songsRepository.create({ ...item, bandId: id }),
+          ),
+        );
+      }
+    }
+
+    if (packages !== undefined) {
+      await this.packagesRepository.delete({ bandId: id });
+
+      if (packages.length) {
+        await this.packagesRepository.save(
+          packages.map((item) =>
+            this.packagesRepository.create({
+              ...item,
+              bandId: id,
+              price: String(item.price),
+              includedSongsCount: item.includedSongsCount ?? 0,
+            }),
+          ),
+        );
+      }
+    }
+
+    if (addons !== undefined) {
+      await this.addonsRepository.delete({ bandId: id });
+
+      if (addons.length) {
+        await this.addonsRepository.save(
+          addons.map((item) =>
+            this.addonsRepository.create({
+              ...item,
+              bandId: id,
+              price: String(item.price),
+            }),
+          ),
+        );
+      }
+    }
+
+    if (contacts !== undefined) {
+      await this.contactsRepository.delete({ bandId: id });
+
+      if (contacts.length) {
+        await this.contactsRepository.save(
+          contacts.map((item) =>
+            this.contactsRepository.create({ ...item, bandId: id }),
+          ),
+        );
+      }
+    }
+
+    return this.findOne(id);
   }
 
-  private toBandResponse(band: Band) {
-    return {
-      id: band.id,
-      name: band.name,
-      description: band.description,
-      bandType: band.bandType,
-      basePrice: Number(band.basePrice),
-      ...(band.genre
-        ? { genre: { id: band.genre.id, name: band.genre.name } }
-        : {}),
-      ...(band.category
-        ? { category: { id: band.category.id, name: band.category.name } }
-        : {}),
-      performanceTypes: (band.performanceTypes ?? []).map((type) => ({
-        id: type.id,
-        name: type.name,
-        description: type.description,
-      })),
-    };
-  }
-
-  private toMediaResponse(media: BandMedia) {
-    return {
-      id: media.id,
-      bandId: media.bandId,
-      mediaUrl: media.mediaUrl,
-      mediaType: media.mediaType,
-    };
+  async remove(id: string): Promise<void> {
+    const band = await this.findOne(id);
+    await this.bandsRepository.remove(band);
   }
 }

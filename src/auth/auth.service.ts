@@ -1,3 +1,4 @@
+
 import {
   ConflictException,
   Injectable,
@@ -9,6 +10,7 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, MoreThan, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'node:crypto';
 import { RolesService } from '../roles/roles.service.js';
 import { User } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/users.service.js';
@@ -18,6 +20,10 @@ import { LoginDto } from './dto/login.dto.js';
 
 interface JwtPayload {
   sub: string;
+}
+
+interface RefreshJwtPayload extends JwtPayload {
+  jti?: string;
 }
 
 @Injectable()
@@ -94,21 +100,24 @@ export class AuthService {
       },
     });
 
-    let matchedToken: RefreshToken | undefined;
+    const matchedTokens: RefreshToken[] = [];
 
     for (const storedToken of activeTokens) {
       if (await bcrypt.compare(refreshToken, storedToken.tokenHash)) {
-        matchedToken = storedToken;
-        break;
+        matchedTokens.push(storedToken);
       }
     }
 
-    if (!matchedToken) {
+    if (matchedTokens.length === 0) {
       throw new UnauthorizedException('Refresh token is invalid or revoked');
     }
 
-    matchedToken.revokedAt = new Date();
-    await this.refreshTokensRepository.save(matchedToken);
+    const revokedAt = new Date();
+
+    for (const matchedToken of matchedTokens) {
+      matchedToken.revokedAt = revokedAt;
+      await this.refreshTokensRepository.save(matchedToken);
+    }
 
     return this.createTokenPair(user);
   }
@@ -124,15 +133,22 @@ export class AuthService {
       where: { userId },
     });
 
+    const matchedTokens: RefreshToken[] = [];
+
     for (const storedToken of storedTokens) {
       if (
         !storedToken.revokedAt &&
         (await bcrypt.compare(refreshToken, storedToken.tokenHash))
       ) {
-        storedToken.revokedAt = new Date();
-        await this.refreshTokensRepository.save(storedToken);
-        return;
+        matchedTokens.push(storedToken);
       }
+    }
+
+    const revokedAt = new Date();
+
+    for (const matchedToken of matchedTokens) {
+      matchedToken.revokedAt = revokedAt;
+      await this.refreshTokensRepository.save(matchedToken);
     }
   }
 
@@ -156,7 +172,12 @@ export class AuthService {
       expiresIn: this.accessTokenExpiresIn,
     });
 
-    const refreshToken = await this.jwtService.signAsync(payload, {
+    const refreshPayload: RefreshJwtPayload = {
+      ...payload,
+      jti: randomUUID(),
+    };
+
+    const refreshToken = await this.jwtService.signAsync(refreshPayload, {
       secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
       expiresIn: this.refreshTokenExpiresIn,
     });
@@ -182,9 +203,11 @@ export class AuthService {
     };
   }
 
-  private async verifyRefreshToken(token: string): Promise<JwtPayload> {
+  private async verifyRefreshToken(
+    token: string,
+  ): Promise<RefreshJwtPayload> {
     try {
-      return await this.jwtService.verifyAsync<JwtPayload>(token, {
+      return await this.jwtService.verifyAsync<RefreshJwtPayload>(token, {
         secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
       });
     } catch {

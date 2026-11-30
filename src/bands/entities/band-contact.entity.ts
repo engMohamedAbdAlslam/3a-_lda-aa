@@ -1,12 +1,7 @@
-import {
-  Column,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
 import type { Relation } from 'typeorm';
-import type { Band } from '../../bands/entities/band.entity.js';
+
+import { Band } from './band.entity.js';
+import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('band_contacts')
 export class BandContact {
@@ -16,7 +11,7 @@ export class BandContact {
   @Column({ name: 'band_id', type: 'uuid' })
   bandId: string;
 
-  @ManyToOne('Band', 'contacts', { onDelete: 'CASCADE' })
+  @ManyToOne(() => Band, (band) => band.contacts, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'band_id' })
   band: Relation<Band>;
 
