@@ -16,6 +16,7 @@ import { BookingsModule } from './bookings/bookings.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { BandsModule } from './bands/bands.module.js';
+import { EventCustomizationModule } from './event-customization/event-customization.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -63,6 +64,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     BookingStatusesModule,
     BookingsModule,
     BandsModule,
+    EventCustomizationModule,
     PaymentsModule,
     ReviewsModule,
   ],
