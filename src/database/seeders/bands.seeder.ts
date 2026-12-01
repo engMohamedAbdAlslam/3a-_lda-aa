@@ -116,6 +116,43 @@ export async function seedBands(manager: EntityManager): Promise<Band> {
     }
   }
 
+  const additionalBands = [
+    {
+      name: 'فرقة إيقاع لاتينو',
+      description: 'عروض السالسا والرقص اللاتيني',
+      bandType: 'لاتينية',
+      basePrice: '325',
+      properties: { rating: 4.7 },
+    },
+    {
+      name: 'فرقة إيقاع بوليوود',
+      description: 'عروض راقصة بطابع هندي',
+      bandType: 'هندية',
+      basePrice: '330',
+      properties: { rating: 4.7 },
+    },
+  ];
+
+  for (const data of additionalBands) {
+    let item = await bandsRepository.findOne({
+      where: { name: data.name },
+    });
+
+    if (!item) {
+      item = bandsRepository.create(data);
+    } else {
+      item.description = data.description;
+      item.bandType = data.bandType;
+      item.basePrice = data.basePrice;
+      item.properties = {
+        ...(item.properties ?? {}),
+        ...data.properties,
+      };
+    }
+
+    await bandsRepository.save(item);
+  }
+
   const fakeBands = createFakeBands();
 
   for (const fakeBand of fakeBands) {

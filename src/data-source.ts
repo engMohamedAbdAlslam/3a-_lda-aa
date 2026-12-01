@@ -21,6 +21,9 @@ import { BandPackage } from './bands/entities/band-package.entity.js';
 import { Addon } from './bands/entities/addon.entity.js';
 import { BandContact } from './bands/entities/band-contact.entity.js';
 import { PerformanceType } from './bands/entities/performance-type.entity.js';
+import { Theme } from './event-customization/entities/theme.entity.js';
+import { Style } from './event-customization/entities/style.entity.js';
+import { EventPerformance } from './event-customization/entities/event-performance.entity.js';
 
 
 export default new DataSource({
@@ -61,6 +64,9 @@ export default new DataSource({
     Addon,
     BandContact,
     PerformanceType,
+    Theme,
+    Style,
+    EventPerformance,
   ],
 
   migrations: ['dist/database/migrations/*.js'],

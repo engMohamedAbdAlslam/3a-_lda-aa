@@ -6,6 +6,7 @@ import { seedAdminUser } from './admin-user.seeder.js';
 import { seedBookingStatuses } from './booking-statuses.seeder.js';
 import { seedBands } from './bands.seeder.js';
 import { seedEventTypes } from './event-types.seeder.js';
+import { seedEventCustomization } from './event-customization.seeder.js';
 import { seedRoles } from './roles.seeder.js';
 import { assignPermissionsToRoles } from './permissions.seeder.js';
 
@@ -15,6 +16,7 @@ type SeedTarget =
   | 'admin'
   | 'permissions'
   | 'event-types'
+  | 'event-customization'
   | 'booking-statuses'
   | 'bands';
 
@@ -24,6 +26,7 @@ const SEED_TARGETS: SeedTarget[] = [
   'admin',
   'permissions',
   'event-types',
+  'event-customization',
   'booking-statuses',
   'bands',
 ];
@@ -61,6 +64,11 @@ async function runSeeders(target: SeedTarget): Promise<void> {
         console.log(
           `Event types seeded: ${eventTypes.map((eventType) => eventType.name).join(', ')}`,
         );
+      }
+
+      if (target === 'all' || target === 'event-customization') {
+        await seedEventCustomization(manager);
+        console.log('Event customization catalog seeded successfully');
       }
 
       if (target === 'all' || target === 'bands') {
