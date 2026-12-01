@@ -1,5 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import { Band } from '../../bands/entities/band.entity.js';
+import { BandMedia } from '../../bands/entities/band-media.entity.js';
+import { createFakeBands } from '../factories/bands.factory.js';
 import { PerformanceType } from '../../bands/entities/performance-type.entity.js';
 import { Song } from '../../bands/entities/song.entity.js';
 import { Addon } from '../../bands/entities/addon.entity.js';
@@ -28,6 +30,7 @@ const ADDONS = [
 
 export async function seedBands(manager: EntityManager): Promise<Band> {
   const bandsRepository = manager.getRepository(Band);
+  const mediaRepository = manager.getRepository(BandMedia);
   const performanceTypesRepository = manager.getRepository(PerformanceType);
   const songsRepository = manager.getRepository(Song);
   const addonsRepository = manager.getRepository(Addon);
@@ -110,6 +113,58 @@ export async function seedBands(manager: EntityManager): Promise<Band> {
       existing.price = item.price;
       existing.isActive = true;
       await addonsRepository.save(existing);
+    }
+  }
+
+  const fakeBands = createFakeBands();
+
+  for (const fakeBand of fakeBands) {
+    let item = await bandsRepository.findOne({
+      where: { name: fakeBand.name },
+    });
+
+    if (!item) {
+      item = bandsRepository.create({
+        name: fakeBand.name,
+        description: fakeBand.description,
+        bandType: fakeBand.bandType,
+        basePrice: fakeBand.basePrice,
+        bandComposition: fakeBand.bandComposition,
+        memberCount: fakeBand.memberCount,
+        properties: fakeBand.properties,
+      });
+    } else {
+      item.description = fakeBand.description;
+      item.bandType = fakeBand.bandType;
+      item.basePrice = fakeBand.basePrice;
+      item.bandComposition = fakeBand.bandComposition;
+      item.memberCount = fakeBand.memberCount;
+      item.properties = fakeBand.properties;
+    }
+
+    item = await bandsRepository.save(item);
+
+    if (!fakeBand.mediaUrl) {
+      await mediaRepository.delete({ bandId: item.id });
+      continue;
+    }
+
+    const existingMedia = await mediaRepository.findOne({
+      where: { bandId: item.id },
+    });
+
+    if (existingMedia) {
+      existingMedia.mediaUrl = fakeBand.mediaUrl;
+      existingMedia.mediaType = 'image';
+      await mediaRepository.save(existingMedia);
+    } else {
+      await mediaRepository.save(
+        mediaRepository.create({
+          bandId: item.id,
+          mediaUrl: fakeBand.mediaUrl,
+          mediaType: 'image',
+        }),
+      );
     }
   }
 
