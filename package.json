@@ -26,7 +26,8 @@
     "seed": "npm run build && node --env-file-if-exists=docker/env/env.postgres dist/database/seeders/run-seeders.js",
     "seed:permissions": "npm run build && node --env-file-if-exists=docker/env/env.postgres dist/database/seeders/run-seeders.js permissions",
     "seed:roles": "npm run build && node --env-file-if-exists=docker/env/env.postgres dist/database/seeders/run-seeders.js roles",
-    "seed:admin": "npm run build && node --env-file-if-exists=docker/env/env.postgres dist/database/seeders/run-seeders.js admin"
+    "seed:admin": "npm run build && node --env-file-if-exists=docker/env/env.postgres dist/database/seeders/run-seeders.js admin",
+    "openapi:generate": "npm run build && node --env-file-if-exists=docker/env/env.postgres dist/generate-openapi.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
@@ -69,6 +70,7 @@
     "supertest": "^7.0.0",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
-    "vitest": "^4.1.2"
+    "vitest": "^4.1.2",
+    "yaml": "^2.9.1"
   }
 }

@@ -1,0 +1,627 @@
+openapi: 3.0.0
+paths:
+  /api/v1:
+    get:
+      operationId: AppController_getHello
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      tags:
+        - App
+      summary: Appget Hello
+      security: []
+  /api/v1/metrics:
+    get:
+      operationId: PrometheusController_index
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      tags:
+        - Prometheus
+      summary: Prometheusindex
+      security: []
+  /api/v1/auth/register:
+    post:
+      operationId: AuthController_register
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterDto"
+      responses:
+        "201":
+          description: ""
+      tags:
+        - Authentication
+      summary: Authregister
+      security: []
+  /api/v1/auth/login:
+    post:
+      operationId: AuthController_login
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginDto"
+      responses:
+        "200":
+          description: Login successful
+        "401":
+          description: Invalid credentials
+      summary: Login user
+      tags:
+        - Authentication
+      security: []
+  /api/v1/auth/refresh:
+    post:
+      operationId: AuthController_refresh
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshTokenDto"
+      responses:
+        "200":
+          description: ""
+      tags:
+        - Authentication
+      summary: Authrefresh
+      security: []
+  /api/v1/auth/logout:
+    post:
+      operationId: AuthController_logout
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshTokenDto"
+      responses:
+        "204":
+          description: ""
+      tags:
+        - Authentication
+      summary: Authlogout
+      security:
+        - bearer: []
+  /api/v1/auth/me:
+    get:
+      operationId: AuthController_getMe
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      tags:
+        - Authentication
+      summary: Authget Me
+      security:
+        - bearer: []
+  /api/v1/admin/users:
+    get:
+      operationId: AdminUsersController_findAll
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Admin - Users
+      summary: Admin Usersfind All
+  /api/v1/admin/users/{id}:
+    get:
+      operationId: AdminUsersController_findOne
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Admin - Users
+      summary: Admin Usersfind One
+  /api/v1/admin/users/{id}/status:
+    patch:
+      operationId: AdminUsersController_updateStatus
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserStatusDto"
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Admin - Users
+      summary: Admin Usersupdate Status
+  /api/v1/admin/users/{id}/role:
+    patch:
+      operationId: AdminUsersController_updateRole
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRoleDto"
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Admin - Users
+      summary: Admin Usersupdate Role
+  /api/v1/event-types:
+    get:
+      operationId: EventTypesController_findAll
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Event Types
+      summary: Event Typesfind All
+    post:
+      operationId: EventTypesController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEventTypeDto"
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Event Types
+      summary: Event Typescreate
+  /api/v1/event-types/{id}:
+    patch:
+      operationId: EventTypesController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEventTypeDto"
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Event Types
+      summary: Event Typesupdate
+    delete:
+      operationId: EventTypesController_remove
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "204":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Event Types
+      summary: Event Typesremove
+  /api/v1/bookings:
+    post:
+      operationId: BookingsController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookingDto"
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Bookings
+      summary: Bookingscreate
+  /api/v1/bookings/me:
+    get:
+      operationId: BookingsController_findMine
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Bookings
+      summary: Bookingsfind Mine
+  /api/v1/bookings/{id}:
+    get:
+      operationId: BookingsController_findOne
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Bookings
+      summary: Bookingsfind One
+  /api/v1/bookings/{id}/cancel:
+    post:
+      operationId: BookingsController_cancel
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Bookings
+      summary: Bookingscancel
+  /api/v1/admin/bookings:
+    get:
+      operationId: AdminBookingsController_findAll
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Admin - Bookings
+      summary: Admin Bookingsfind All
+  /api/v1/admin/bookings/{id}/status:
+    patch:
+      operationId: AdminBookingsController_updateStatus
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBookingStatusDto"
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Admin - Bookings
+      summary: Admin Bookingsupdate Status
+  /api/v1/admin/bookings/{id}/quote:
+    patch:
+      operationId: AdminBookingsController_quote
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteBookingDto"
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Admin - Bookings
+      summary: Admin Bookingsquote
+  /api/v1/bands:
+    get:
+      operationId: BandsController_findAll
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      summary: List bands
+      tags:
+        - Bands
+    post:
+      operationId: BandsController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBandDto"
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Bands
+      summary: Bandscreate
+  /api/v1/bands/{id}:
+    get:
+      operationId: BandsController_findOne
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      summary: Get band details with media, songs, packages and addons
+      tags:
+        - Bands
+    patch:
+      operationId: BandsController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBandDto"
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Bands
+      summary: Bandsupdate
+    delete:
+      operationId: BandsController_remove
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Bands
+      summary: Bandsremove
+  /api/v1/bands/upload-media:
+    post:
+      operationId: BandsController_uploadMedia
+      parameters: []
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      summary: Upload a band image and receive its media path
+      tags:
+        - Bands
+  /api/v1/event-customization/themes:
+    get:
+      operationId: EventCustomizationController_findThemes
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      summary: Get all themes with their styles
+      tags:
+        - Event Customization
+      security: []
+  /api/v1/event-customization/styles/{id}/performances:
+    get:
+      operationId: EventCustomizationController_findPerformancesByStyle
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      summary: Get performances for a specific style
+      tags:
+        - Event Customization
+      security: []
+  /api/v1/event-customization/performances:
+    get:
+      operationId: EventCustomizationController_findAllPerformances
+      parameters: []
+      responses:
+        "200":
+          description: ""
+      summary: Get all performances with style and theme
+      tags:
+        - Event Customization
+      security: []
+  /api/v1/bookings/{id}/payments:
+    post:
+      operationId: PaymentsController_create
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentDto"
+      responses:
+        "201":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Payments
+      summary: Paymentscreate
+    get:
+      operationId: PaymentsController_findAll
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+      security:
+        - bearer: []
+      tags:
+        - Payments
+      summary: Paymentsfind All
+info:
+  title: 3a Al Daa API
+  description: Oradah Platform API Documentation
+  version: "1.0"
+  contact: {}
+tags: []
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+components:
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    RegisterDto:
+      type: object
+      properties: {}
+    LoginDto:
+      type: object
+      properties:
+        phone:
+          type: string
+          example: "0999999999"
+          description: User phone number
+        password:
+          type: string
+          example: StrongPassword123
+      required:
+        - phone
+        - password
+    RefreshTokenDto:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          example: refrech token
+      required:
+        - refreshToken
+    UpdateUserStatusDto:
+      type: object
+      properties: {}
+    UpdateUserRoleDto:
+      type: object
+      properties: {}
+    CreateEventTypeDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Wedding
+          description: Event type name
+          maxLength: 100
+      required:
+        - name
+    UpdateEventTypeDto:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Wedding
+          description: Event type name
+          maxLength: 100
+    CreateBookingDto:
+      type: object
+      properties: {}
+    UpdateBookingStatusDto:
+      type: object
+      properties: {}
+    QuoteBookingDto:
+      type: object
+      properties: {}
+    CreateBandDto:
+      type: object
+      properties: {}
+    UpdateBandDto:
+      type: object
+      properties: {}
+    CreatePaymentDto:
+      type: object
+      properties: {}
