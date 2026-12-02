@@ -42,6 +42,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
           password: configService.getOrThrow<string>('DB_PASSWORD'),
           database: configService.getOrThrow<string>('DB_NAME'),
           autoLoadEntities: true,
+          logging:
+            configService.get<string>('DB_LOGGING') === 'true'
+              ? ['query']
+              : false,
           synchronize:
             configService.get<string>('DB_SYNCHRONIZE') === 'true',
         };

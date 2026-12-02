@@ -45,6 +45,7 @@ export class BandsService {
 
   async findAll(): Promise<Band[]> {
     return this.bandsRepository.find({
+      relationLoadStrategy: 'query',
       relations: {
         media: true,
         songs: true,
