@@ -1,3 +1,4 @@
+import { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
 import {
   BadRequestException,
   Body,
@@ -5,19 +6,20 @@ import {
   Delete,
   Get,
   Param,
+  Query,
   ParseUUIDPipe,
   Patch,
   Post,
   UploadedFile,
   UseGuards,
+  HttpCode,
+  HttpStatus,
   UseInterceptors,
 } from '@nestjs/common';
+
 import { FileInterceptor } from '@nestjs/platform-express';
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiCreatedResponse, ApiExtraModels, ApiOkResponse, ApiNoContentResponse, ApiOperation, ApiTags, getSchemaPath } from '@nestjs/swagger';
+import { BandResponseDto, BandUploadResponseDto } from './dto/band-response.dto.js';
 import { randomUUID } from 'node:crypto';
 import { readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -28,6 +30,7 @@ import { UpdateBandDto } from './dto/update-band.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../common/guards/permissions.guard.js';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator.js';
+
 
 const uploadDirectory = join(process.cwd(), 'uploads', 'bands');
 
@@ -44,20 +47,23 @@ interface UploadedBandFile {
 
 @ApiTags('Bands')
 @ApiBearerAuth()
+@ApiExtraModels(BandResponseDto)
 @Controller('bands')
 export class BandsController {
   constructor(private readonly bandsService: BandsService) {}
 
   @Get()
-  @UseGuards(JwtAuthGuard)
-  @ApiOperation({ summary: 'List bands' })
-  findAll() {
-    return this.bandsService.findAll();
+@UseGuards(JwtAuthGuard)
+@ApiOperation({ summary: 'List bands' })
+  @ApiOkResponse({ description: 'Bands retrieved successfully.', schema: { type: 'object', properties: { items: { type: 'array', items: { $ref: getSchemaPath(BandResponseDto) } }, total: { type: 'number', example: 12 }, page: { type: 'number', example: 1 }, limit: { type: 'number', example: 20 } } } })
+findAll(@Query() query: PaginationQueryDto) {
+    return this.bandsService.findAll(query);
   }
 
   @Get(':id')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Get band details with media, songs, packages and addons' })
+  @ApiOkResponse({ description: 'Band retrieved successfully.', type: BandResponseDto })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.bandsService.findOne(id);
   }
@@ -89,6 +95,9 @@ export class BandsController {
     }),
   )
   @ApiOperation({ summary: 'Upload a band image and receive its media path' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } })
+  @ApiCreatedResponse({ description: 'Image uploaded successfully.', type: BandUploadResponseDto })
   async uploadMedia(
     @UploadedFile() file: UploadedBandFile | undefined,
   ): Promise<{ mediaUrl: string }> {
@@ -140,6 +149,7 @@ export class BandsController {
   @Post()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions('bands.create')
+  @ApiCreatedResponse({ description: 'Band created successfully.', type: BandResponseDto })
   create(@Body() dto: CreateBandDto) {
     return this.bandsService.create(dto);
   }
@@ -147,6 +157,7 @@ export class BandsController {
   @Patch(':id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions('bands.update')
+  @ApiOkResponse({ description: 'Band updated successfully.', type: BandResponseDto })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateBandDto,
@@ -157,6 +168,8 @@ export class BandsController {
   @Delete(':id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions('bands.delete')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Band deleted successfully.' })
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.bandsService.remove(id);
   }

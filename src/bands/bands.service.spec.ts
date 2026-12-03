@@ -15,7 +15,7 @@ describe('BandsService', () => {
   let service: BandsService;
 
   const bandsRepository = {
-    find: vi.fn(),
+    findAndCount: vi.fn(),
     findOne: vi.fn(),
     create: vi.fn(),
     save: vi.fn(),
@@ -26,26 +26,31 @@ describe('BandsService', () => {
     save: vi.fn(),
     delete: vi.fn(),
   };
+
   const songsRepository = {
     create: vi.fn((data) => data),
     save: vi.fn(),
     delete: vi.fn(),
   };
+
   const packagesRepository = {
     create: vi.fn((data) => data),
     save: vi.fn(),
     delete: vi.fn(),
   };
+
   const addonsRepository = {
     create: vi.fn((data) => data),
     save: vi.fn(),
     delete: vi.fn(),
   };
+
   const contactsRepository = {
     create: vi.fn((data) => data),
     save: vi.fn(),
     delete: vi.fn(),
   };
+
   const performanceTypesRepository = {
     findBy: vi.fn(),
   };
@@ -59,9 +64,15 @@ describe('BandsService', () => {
         { provide: getRepositoryToken(Band), useValue: bandsRepository },
         { provide: getRepositoryToken(BandMedia), useValue: mediaRepository },
         { provide: getRepositoryToken(Song), useValue: songsRepository },
-        { provide: getRepositoryToken(BandPackage), useValue: packagesRepository },
+        {
+          provide: getRepositoryToken(BandPackage),
+          useValue: packagesRepository,
+        },
         { provide: getRepositoryToken(Addon), useValue: addonsRepository },
-        { provide: getRepositoryToken(BandContact), useValue: contactsRepository },
+        {
+          provide: getRepositoryToken(BandContact),
+          useValue: contactsRepository,
+        },
         {
           provide: getRepositoryToken(PerformanceType),
           useValue: performanceTypesRepository,
@@ -96,14 +107,21 @@ describe('BandsService', () => {
     }) as Band;
 
   describe('findAll', () => {
-    it('returns all bands with their relations ordered by creation date', async () => {
+    it('returns paginated bands with their relations ordered by creation date', async () => {
       const bands = [mockBand()];
-      bandsRepository.find.mockResolvedValue(bands);
+      bandsRepository.findAndCount.mockResolvedValue([bands, 1]);
 
-      const result = await service.findAll();
+      const result = await service.findAll({ page: 1, limit: 20 });
 
-      expect(result).toEqual(bands);
-      expect(bandsRepository.find).toHaveBeenCalledWith({
+      expect(result).toEqual({
+        items: bands,
+        total: 1,
+        page: 1,
+        limit: 20,
+      });
+
+      expect(bandsRepository.findAndCount).toHaveBeenCalledWith({
+        where: {},
         relationLoadStrategy: 'query',
         relations: {
           media: true,
@@ -114,15 +132,22 @@ describe('BandsService', () => {
           performanceTypes: true,
         },
         order: { createdAt: 'DESC' },
+        skip: 0,
+        take: 20,
       });
     });
 
-    it('returns an empty array when no bands exist', async () => {
-      bandsRepository.find.mockResolvedValue([]);
+    it('returns an empty paginated result when no bands exist', async () => {
+      bandsRepository.findAndCount.mockResolvedValue([[], 0]);
 
-      const result = await service.findAll();
+      const result = await service.findAll({ page: 1, limit: 20 });
 
-      expect(result).toEqual([]);
+      expect(result).toEqual({
+        items: [],
+        total: 0,
+        page: 1,
+        limit: 20,
+      });
     });
   });
 
@@ -221,9 +246,11 @@ describe('BandsService', () => {
 
     it('replaces songs when songs are provided', async () => {
       const band = mockBand();
+
       bandsRepository.findOne
         .mockResolvedValueOnce(band)
         .mockResolvedValueOnce(band);
+
       bandsRepository.save.mockResolvedValue(band);
 
       await service.update('band-1', {
@@ -233,6 +260,7 @@ describe('BandsService', () => {
       expect(songsRepository.delete).toHaveBeenCalledWith({
         bandId: 'band-1',
       });
+
       expect(songsRepository.save).toHaveBeenCalledWith([
         { title: 'يا شام', bandId: 'band-1' },
       ]);
@@ -252,6 +280,7 @@ describe('BandsService', () => {
   describe('remove', () => {
     it('removes an existing band', async () => {
       const band = mockBand();
+
       bandsRepository.findOne.mockResolvedValue(band);
       bandsRepository.remove = vi.fn().mockResolvedValue(band);
 
@@ -277,6 +306,7 @@ describe('BandsService', () => {
       const result = await service.findOne('band-1');
 
       expect(result).toEqual(band);
+
       expect(bandsRepository.findOne).toHaveBeenCalledWith({
         where: { id: 'band-1' },
         relations: {
@@ -293,9 +323,9 @@ describe('BandsService', () => {
     it('throws NotFoundException when the band does not exist', async () => {
       bandsRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.findOne('unknown-band')).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(
+        service.findOne('unknown-band'),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

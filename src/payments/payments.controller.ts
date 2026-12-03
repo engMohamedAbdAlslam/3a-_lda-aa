@@ -7,7 +7,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
@@ -23,6 +23,7 @@ export class PaymentsController {
 
   @Post()
   @UseGuards(JwtAuthGuard)
+  @ApiCreatedResponse({ description: 'Payment created successfully.', type: PaymentResponseDto })
   async create(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -33,6 +34,7 @@ export class PaymentsController {
 
   @Get()
   @UseGuards(JwtAuthGuard)
+  @ApiOkResponse({ description: 'Booking payments retrieved successfully.', type: PaymentResponseDto, isArray: true })
   async findAll(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,

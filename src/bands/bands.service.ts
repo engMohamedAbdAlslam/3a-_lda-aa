@@ -1,3 +1,5 @@
+import { PaginatedResult } from '../common/pagination/paginated-result.type.js';
+import { PaginationQueryDto } from '../common/pagination/pagination-query.dto.js';
 import {
   BadRequestException,
   ConflictException,
@@ -5,8 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
-
+import { ILike, In, Repository } from 'typeorm';
 import { Band } from './entities/band.entity.js';
 import { BandMedia } from './entities/band-media.entity.js';
 import { Song } from './entities/song.entity.js';
@@ -43,8 +44,21 @@ export class BandsService {
     private readonly performanceTypesRepository: Repository<PerformanceType>,
   ) {}
 
-  async findAll(): Promise<Band[]> {
-    return this.bandsRepository.find({
+  async findAll(
+    query: PaginationQueryDto,
+  ): Promise<PaginatedResult<Band>> {
+    const { page = 1, limit = 20, search } = query;
+
+    const where = search?.trim()
+      ? {
+          name: ILike(
+            `%${search.trim().replace(/[\%_]/g, '\$&')}%`,
+          ),
+        }
+      : {};
+
+    const [bands, total] = await this.bandsRepository.findAndCount({
+      where,
       relationLoadStrategy: 'query',
       relations: {
         media: true,
@@ -55,8 +69,19 @@ export class BandsService {
         performanceTypes: true,
       },
       order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
     });
+
+    return {
+      items: bands,
+      total,
+      page,
+      limit,
+    };
   }
+
+
   async findOne(id: string): Promise<Band> {
     const band = await this.bandsRepository.findOne({
       where: { id },

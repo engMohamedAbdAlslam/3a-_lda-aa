@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiExtraModels, ApiOkResponse, ApiTags, getSchemaPath } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PERMISSION_CODES } from '../common/constants/app.constants.js';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator.js';
@@ -13,6 +13,7 @@ import { UpdateBookingStatusDto } from './dto/update-booking-status.dto.js';
 
 @ApiTags('Admin - Bookings')
 @ApiBearerAuth()
+@ApiExtraModels(BookingResponseDto)
 @Controller('admin/bookings')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class AdminBookingsController {
@@ -20,6 +21,7 @@ export class AdminBookingsController {
 
   @Get()
   @RequirePermissions(PERMISSION_CODES.bookingsRead)
+  @ApiOkResponse({ description: 'Bookings retrieved successfully.', schema: { type: 'object', properties: { items: { type: 'array', items: { $ref: getSchemaPath(BookingResponseDto) } }, total: { type: 'number', example: 12 }, page: { type: 'number', example: 1 }, limit: { type: 'number', example: 10 } } } })
   async findAll(
     @Query() query: AdminBookingListQueryDto,
   ): Promise<PaginatedResult<BookingResponseDto>> {
@@ -28,6 +30,7 @@ export class AdminBookingsController {
 
   @Patch(':id/status')
   @RequirePermissions(PERMISSION_CODES.bookingsUpdate)
+  @ApiOkResponse({ description: 'Booking updated successfully.', type: BookingResponseDto })
   async updateStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateBookingStatusDto,
@@ -37,6 +40,7 @@ export class AdminBookingsController {
 
   @Patch(':id/quote')
   @RequirePermissions(PERMISSION_CODES.bookingsUpdate)
+  @ApiOkResponse({ description: 'Booking updated successfully.', type: BookingResponseDto })
   async quote(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: QuoteBookingDto,
