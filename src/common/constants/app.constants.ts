@@ -2,7 +2,7 @@ export const SEEDED_ROLE_NAMES = ['admin', 'user'] as const;
 export type SeededRoleName = (typeof SEEDED_ROLE_NAMES)[number];
 
 export const APP_TIMEZONE = '+03:00';
-export const DEPOSIT_PERCENTAGE = 30;
+export const DEPOSIT_PERCENTAGE = 20;
 
 export const BOOKING_STATUS_NAMES = [
   'pending',
