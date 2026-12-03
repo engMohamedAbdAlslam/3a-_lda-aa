@@ -743,8 +743,14 @@ describe('BookingsService', () => {
       expect(readOrder).toEqual(['lock', 'currentStatus', 'targetStatus']);
       const startsAt = new Date('2030-06-15T15:00:00.000Z');
       const endsAt = new Date('2030-06-15T18:00:00.000Z');
-      expect(gateway.isBandAvailable).toHaveBeenCalledWith(IDS.band, startsAt, endsAt);
-      expect(gateway.reserveSlot).toHaveBeenCalledWith(IDS.band, startsAt, endsAt, IDS.booking);
+      expect(gateway.isBandAvailable).toHaveBeenCalledWith(IDS.band, startsAt, endsAt, manager);
+      expect(gateway.reserveSlot).toHaveBeenCalledWith(
+        IDS.band,
+        startsAt,
+        endsAt,
+        IDS.booking,
+        manager,
+      );
       expect(gatewayOrder).toEqual(['available', 'reserve']);
     });
 
@@ -900,7 +906,7 @@ describe('BookingsService', () => {
       const result = await service.changeStatus(IDS.booking, 'cancelled', IDS.user, 'user');
 
       expect(result.status).toBe('cancelled');
-      expect(gateway.releaseSlot).toHaveBeenCalledWith(IDS.booking);
+      expect(gateway.releaseSlot).toHaveBeenCalledWith(IDS.booking, manager);
       expect(gateway.reserveSlot).not.toHaveBeenCalled();
     });
 
