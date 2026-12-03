@@ -1,4 +1,7 @@
-import { SEEDED_ROLE_NAMES } from '../common/constants/app.constants.js';
+import {
+  DEPOSIT_PERCENTAGE,
+  SEEDED_ROLE_NAMES,
+} from '../common/constants/app.constants.js';
 import {
   computeBookingTimes,
   decimalStringFromCents,
@@ -114,9 +117,16 @@ describe('booking utils', () => {
     });
 
     it('rounds the deposit to two decimals', () => {
-      expect(depositCentsFromTotal(140000)).toBe(42000);
-      expect(depositCentsFromTotal(30)).toBe(9);
-      expect(depositCentsFromTotal(25)).toBe(8);
+      expect(depositCentsFromTotal(140000)).toBe(28000);
+      expect(depositCentsFromTotal(30)).toBe(6);
+      expect(depositCentsFromTotal(25)).toBe(5);
+    });
+
+    it('computes the deposit from DEPOSIT_PERCENTAGE', () => {
+      const totalCents = 12345;
+      const expected = Math.round((totalCents * DEPOSIT_PERCENTAGE) / 100);
+
+      expect(depositCentsFromTotal(totalCents)).toBe(expected);
     });
 
     it('formats cents as a decimal string with two decimals', () => {
