@@ -10,7 +10,7 @@ import {
 import { Booking } from '../../bookings/entities/booking.entity.js';
 
 @Entity('payments')
-@Index('IDX_payments_booking_id', ['bookingId'])
+@Index('IDX_payments_booking_id_created_at', ['bookingId'])
 export class Payment {
   @PrimaryGeneratedColumn('uuid')
   id: string;

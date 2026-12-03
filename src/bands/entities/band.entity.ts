@@ -1,5 +1,13 @@
 import {
-  Column, CreateDateColumn, Entity, ManyToMany, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn, JoinTable,
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  ManyToMany,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+  JoinTable,
 } from 'typeorm';
 import { BandMedia } from './band-media.entity.js';
 import { Song } from './song.entity.js';
@@ -7,8 +15,8 @@ import { BandPackage } from './band-package.entity.js';
 import { Addon } from './addon.entity.js';
 import { BandContact } from './band-contact.entity.js';
 import { PerformanceType } from './performance-type.entity.js';
-
 @Entity('bands')
+@Index('IDX_bands_created_at', ['createdAt'])
 export class Band {
   @PrimaryGeneratedColumn('uuid')
   id: string;

@@ -7,7 +7,15 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "API is running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "example": "Hello World"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -23,7 +31,15 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Prometheus metrics in text exposition format.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "example": "# HELP process_cpu_user_seconds_total Total user CPU time."
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -49,13 +65,23 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "User registered successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokenResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phone number already registered"
           }
         },
+        "summary": "Register a new user",
         "tags": [
           "Authentication"
         ],
-        "summary": "Authregister",
         "security": []
       }
     },
@@ -75,7 +101,14 @@
         },
         "responses": {
           "200": {
-            "description": "Login successful"
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokenResponseDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "Invalid credentials"
@@ -104,13 +137,23 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "Tokens refreshed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokenResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired refresh token"
           }
         },
+        "summary": "Refresh access and refresh tokens",
         "tags": [
           "Authentication"
         ],
-        "summary": "Authrefresh",
         "security": []
       }
     },
@@ -130,13 +173,16 @@
         },
         "responses": {
           "204": {
-            "description": ""
+            "description": "Logged out successfully"
+          },
+          "401": {
+            "description": "Unauthorized or invalid refresh token"
           }
         },
+        "summary": "Logout and revoke refresh token",
         "tags": [
           "Authentication"
         ],
-        "summary": "Authlogout",
         "security": [
           {
             "bearer": []
@@ -150,13 +196,23 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Current user returned successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUserResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
+        "summary": "Get current authenticated user",
         "tags": [
           "Authentication"
         ],
-        "summary": "Authget Me",
         "security": [
           {
             "bearer": []
@@ -167,10 +223,93 @@
     "/api/v1/admin/users": {
       "get": {
         "operationId": "AdminUsersController_findAll",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Number of items per page",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search term",
+            "schema": {
+              "example": "Shami",
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "required": false,
+            "in": "query",
+            "description": "Filter by user role",
+            "schema": {
+              "example": "user",
+              "type": "string"
+            }
+          },
+          {
+            "name": "isActive",
+            "required": false,
+            "in": "query",
+            "description": "Filter by active status",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Paginated list of users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UserResponseDto"
+                      }
+                    },
+                    "total": {
+                      "type": "number",
+                      "example": 25
+                    },
+                    "page": {
+                      "type": "number",
+                      "example": 1
+                    },
+                    "limit": {
+                      "type": "number",
+                      "example": 20
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -199,7 +338,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "User details returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -238,7 +384,14 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "User status updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -277,7 +430,14 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "User role updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -297,7 +457,17 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "List of event types",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EventTypeResponseDto"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -305,10 +475,10 @@
             "bearer": []
           }
         ],
+        "summary": "Get all event types",
         "tags": [
           "Event Types"
-        ],
-        "summary": "Event Typesfind All"
+        ]
       },
       "post": {
         "operationId": "EventTypesController_create",
@@ -325,7 +495,17 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Event type created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventTypeResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Event type name already exists"
           }
         },
         "security": [
@@ -333,10 +513,10 @@
             "bearer": []
           }
         ],
+        "summary": "Create an event type",
         "tags": [
           "Event Types"
-        ],
-        "summary": "Event Typescreate"
+        ]
       }
     },
     "/api/v1/event-types/{id}": {
@@ -364,7 +544,20 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "Event type updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventTypeResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event type not found"
+          },
+          "409": {
+            "description": "Event type name already exists"
           }
         },
         "security": [
@@ -372,10 +565,10 @@
             "bearer": []
           }
         ],
+        "summary": "Update an event type",
         "tags": [
           "Event Types"
-        ],
-        "summary": "Event Typesupdate"
+        ]
       },
       "delete": {
         "operationId": "EventTypesController_remove",
@@ -391,7 +584,13 @@
         ],
         "responses": {
           "204": {
-            "description": ""
+            "description": "Event type deleted successfully"
+          },
+          "404": {
+            "description": "Event type not found"
+          },
+          "409": {
+            "description": "Event type is used by existing bookings"
           }
         },
         "security": [
@@ -399,10 +598,10 @@
             "bearer": []
           }
         ],
+        "summary": "Delete an event type",
         "tags": [
           "Event Types"
-        ],
-        "summary": "Event Typesremove"
+        ]
       }
     },
     "/api/v1/bookings": {
@@ -421,7 +620,14 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Booking created successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -438,10 +644,110 @@
     "/api/v1/bookings/me": {
       "get": {
         "operationId": "BookingsController_findMine",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Number of items per page",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search term",
+            "schema": {
+              "example": "Shami",
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "required": false,
+            "in": "query",
+            "description": "Filter by user role",
+            "schema": {
+              "example": "user",
+              "type": "string"
+            }
+          },
+          {
+            "name": "isActive",
+            "required": false,
+            "in": "query",
+            "description": "Filter by active status",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Filter bookings by status",
+            "schema": {
+              "example": "pending",
+              "type": "string",
+              "enum": [
+                "pending",
+                "confirmed",
+                "rejected",
+                "cancelled",
+                "completed"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "User bookings retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BookingResponseDto"
+                      }
+                    },
+                    "total": {
+                      "type": "number",
+                      "example": 12
+                    },
+                    "page": {
+                      "type": "number",
+                      "example": 1
+                    },
+                    "limit": {
+                      "type": "number",
+                      "example": 10
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -470,7 +776,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Booking retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -499,7 +812,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Booking cancelled successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -516,10 +836,154 @@
     "/api/v1/admin/bookings": {
       "get": {
         "operationId": "AdminBookingsController_findAll",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Number of items per page",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search term",
+            "schema": {
+              "example": "Shami",
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "required": false,
+            "in": "query",
+            "description": "Filter by user role",
+            "schema": {
+              "example": "user",
+              "type": "string"
+            }
+          },
+          {
+            "name": "isActive",
+            "required": false,
+            "in": "query",
+            "description": "Filter by active status",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Filter bookings by status",
+            "schema": {
+              "example": "pending",
+              "type": "string",
+              "enum": [
+                "pending",
+                "confirmed",
+                "rejected",
+                "cancelled",
+                "completed"
+              ]
+            }
+          },
+          {
+            "name": "bandId",
+            "required": false,
+            "in": "query",
+            "description": "Filter bookings by band ID",
+            "schema": {
+              "format": "uuid",
+              "example": "550e8400-e29b-41d4-a716-446655440000",
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": false,
+            "in": "query",
+            "description": "Filter bookings by user ID",
+            "schema": {
+              "format": "uuid",
+              "example": "550e8400-e29b-41d4-a716-446655440000",
+              "type": "string"
+            }
+          },
+          {
+            "name": "fromDate",
+            "required": false,
+            "in": "query",
+            "description": "Filter bookings from this date",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "toDate",
+            "required": false,
+            "in": "query",
+            "description": "Filter bookings until this date",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Bookings retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BookingResponseDto"
+                      }
+                    },
+                    "total": {
+                      "type": "number",
+                      "example": 12
+                    },
+                    "page": {
+                      "type": "number",
+                      "example": 1
+                    },
+                    "limit": {
+                      "type": "number",
+                      "example": 10
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -558,7 +1022,14 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "Booking updated successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -597,7 +1068,14 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "Booking updated successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -614,10 +1092,93 @@
     "/api/v1/bands": {
       "get": {
         "operationId": "BandsController_findAll",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Number of items per page",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search term",
+            "schema": {
+              "example": "Shami",
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "required": false,
+            "in": "query",
+            "description": "Filter by user role",
+            "schema": {
+              "example": "user",
+              "type": "string"
+            }
+          },
+          {
+            "name": "isActive",
+            "required": false,
+            "in": "query",
+            "description": "Filter by active status",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Bands retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BandResponseDto"
+                      }
+                    },
+                    "total": {
+                      "type": "number",
+                      "example": 12
+                    },
+                    "page": {
+                      "type": "number",
+                      "example": 1
+                    },
+                    "limit": {
+                      "type": "number",
+                      "example": 20
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -645,7 +1206,14 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Band created successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BandResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -674,7 +1242,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Band retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BandResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -711,7 +1286,14 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "Band updated successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BandResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -737,8 +1319,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
+          "204": {
+            "description": "Band deleted successfully."
           }
         },
         "security": [
@@ -756,9 +1338,35 @@
       "post": {
         "operationId": "BandsController_uploadMedia",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Image uploaded successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BandUploadResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -778,7 +1386,17 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Themes and their styles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ThemeWithStylesResponseDto"
+                  }
+                }
+              }
+            }
           }
         },
         "summary": "Get all themes with their styles",
@@ -803,7 +1421,20 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Performances for the requested style",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EventPerformanceResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Style not found"
           }
         },
         "summary": "Get performances for a specific style",
@@ -819,7 +1450,17 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Performances with their style and theme",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EventPerformanceWithRelationsResponseDto"
+                  }
+                }
+              }
+            }
           }
         },
         "summary": "Get all performances with style and theme",
@@ -854,7 +1495,14 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Payment created successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -881,7 +1529,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Booking payments retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentResponseDto"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -920,7 +1578,90 @@
     "schemas": {
       "RegisterDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "example": "Ahmad Mohammad",
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "example": "0999999999",
+            "maxLength": 30
+          },
+          "password": {
+            "type": "string",
+            "example": "StrongPassword123",
+            "minLength": 8
+          }
+        },
+        "required": [
+          "fullName",
+          "phone",
+          "password"
+        ]
+      },
+      "AuthUserResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Ahmad Mohammad"
+          },
+          "phone": {
+            "type": "string",
+            "example": "0999999999"
+          },
+          "role": {
+            "type": "string",
+            "example": "user",
+            "enum": [
+              "user",
+              "admin"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "fullName",
+          "phone",
+          "role"
+        ]
+      },
+      "AuthTokenResponseDto": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/AuthUserResponseDto"
+          },
+          "accessToken": {
+            "type": "string",
+            "example": "eyJhbGciOiJIUzI1NiIs..."
+          },
+          "refreshToken": {
+            "type": "string",
+            "example": "eyJhbGciOiJIUzI1NiIs..."
+          },
+          "tokenType": {
+            "type": "string",
+            "example": "Bearer"
+          },
+          "expiresIn": {
+            "type": "number",
+            "example": 3600
+          }
+        },
+        "required": [
+          "user",
+          "accessToken",
+          "refreshToken",
+          "tokenType",
+          "expiresIn"
+        ]
       },
       "LoginDto": {
         "type": "object",
@@ -952,13 +1693,104 @@
           "refreshToken"
         ]
       },
+      "UserResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Ahmad Mohammad"
+          },
+          "phone": {
+            "type": "string",
+            "example": "0999999999"
+          },
+          "role": {
+            "type": "string",
+            "example": "user",
+            "enum": [
+              "user",
+              "admin"
+            ]
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "fullName",
+          "phone",
+          "role",
+          "isActive",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "UpdateUserStatusDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "example": true,
+            "description": "Whether the user account is active"
+          }
+        },
+        "required": [
+          "isActive"
+        ]
       },
       "UpdateUserRoleDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "role": {
+            "type": "string",
+            "example": "admin",
+            "description": "New user role"
+          }
+        },
+        "required": [
+          "role"
+        ]
+      },
+      "EventTypeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Wedding"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "CreateEventTypeDto": {
         "type": "object",
@@ -985,29 +1817,1252 @@
           }
         }
       },
+      "BookingSongResponseDto": {
+        "type": "object",
+        "properties": {
+          "songId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "songId"
+        ]
+      },
+      "BookingAddonResponseDto": {
+        "type": "object",
+        "properties": {
+          "addonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 2
+          },
+          "unitPrice": {
+            "type": "string",
+            "example": "100.00"
+          }
+        },
+        "required": [
+          "addonId",
+          "quantity",
+          "unitPrice"
+        ]
+      },
+      "BookingPaymentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "example": "255.00"
+          },
+          "paymentType": {
+            "type": "string",
+            "enum": [
+              "deposit",
+              "full"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "paid",
+              "failed"
+            ]
+          },
+          "providerReference": {
+            "type": "object",
+            "nullable": true,
+            "example": "PAY-123456"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "bookingId",
+          "amount",
+          "paymentType",
+          "status",
+          "providerReference",
+          "paidAt",
+          "createdAt"
+        ]
+      },
+      "BookingResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packageId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true
+          },
+          "eventTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "example": "pending"
+          },
+          "bookingType": {
+            "type": "string",
+            "enum": [
+              "package",
+              "custom"
+            ]
+          },
+          "eventDate": {
+            "type": "string",
+            "example": "2026-12-20",
+            "format": "date"
+          },
+          "startTime": {
+            "type": "string",
+            "example": "19:00"
+          },
+          "endTime": {
+            "type": "string",
+            "example": "21:00"
+          },
+          "guestCount": {
+            "type": "number",
+            "example": 150
+          },
+          "durationMinutes": {
+            "type": "number",
+            "example": 120
+          },
+          "venueType": {
+            "type": "string",
+            "example": "indoor"
+          },
+          "venueAddress": {
+            "type": "string",
+            "example": "Damascus, Syria"
+          },
+          "totalPrice": {
+            "type": "string",
+            "example": "850.00"
+          },
+          "depositAmount": {
+            "type": "string",
+            "example": "255.00"
+          },
+          "specialRequest": {
+            "type": "object",
+            "nullable": true,
+            "example": "Please arrive early"
+          },
+          "extraSongRequest": {
+            "type": "object",
+            "nullable": true,
+            "example": "Traditional song request"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "songs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingSongResponseDto"
+            }
+          },
+          "addons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingAddonResponseDto"
+            }
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingPaymentResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "bandId",
+          "packageId",
+          "eventTypeId",
+          "status",
+          "bookingType",
+          "eventDate",
+          "startTime",
+          "endTime",
+          "guestCount",
+          "durationMinutes",
+          "venueType",
+          "venueAddress",
+          "totalPrice",
+          "depositAmount",
+          "specialRequest",
+          "extraSongRequest",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "BookingAddonInputDto": {
+        "type": "object",
+        "properties": {
+          "addonId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 2,
+            "minimum": 1
+          }
+        },
+        "required": [
+          "addonId",
+          "quantity"
+        ]
+      },
       "CreateBookingDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "bookingType": {
+            "type": "string",
+            "enum": [
+              "package",
+              "custom"
+            ],
+            "example": "package"
+          },
+          "bandId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "packageId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "eventTypeId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "eventDate": {
+            "type": "string",
+            "example": "2026-12-20",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "startTime": {
+            "type": "string",
+            "example": "19:00",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "guestCount": {
+            "type": "number",
+            "example": 150,
+            "minimum": 1
+          },
+          "durationMinutes": {
+            "type": "number",
+            "example": 120,
+            "minimum": 1
+          },
+          "venueType": {
+            "type": "string",
+            "example": "indoor",
+            "maxLength": 50
+          },
+          "venueAddress": {
+            "type": "string",
+            "example": "Damascus, Syria"
+          },
+          "specialRequest": {
+            "type": "string",
+            "example": "Please arrive 30 minutes early"
+          },
+          "extraSongRequest": {
+            "type": "string",
+            "example": "Please include a traditional song"
+          },
+          "songIds": {
+            "example": [
+              "550e8400-e29b-41d4-a716-446655440000"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "addons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingAddonInputDto"
+            }
+          }
+        },
+        "required": [
+          "bookingType",
+          "bandId",
+          "eventTypeId",
+          "eventDate",
+          "startTime",
+          "guestCount",
+          "venueType",
+          "venueAddress"
+        ]
       },
       "UpdateBookingStatusDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "rejected",
+              "completed"
+            ],
+            "example": "confirmed"
+          }
+        },
+        "required": [
+          "status"
+        ]
       },
       "QuoteBookingDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "totalPrice": {
+            "type": "string",
+            "example": "850.00",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "depositAmount": {
+            "type": "string",
+            "example": "255.00",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          }
+        },
+        "required": [
+          "totalPrice",
+          "depositAmount"
+        ]
+      },
+      "BandMediaResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mediaUrl": {
+            "type": "string"
+          },
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "bandId",
+          "mediaUrl",
+          "mediaType",
+          "createdAt"
+        ]
+      },
+      "BandSongResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "bandId",
+          "title",
+          "createdAt"
+        ]
+      },
+      "BandPackageResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          },
+          "price": {
+            "type": "string",
+            "example": "350.00"
+          },
+          "durationMinutes": {
+            "type": "number"
+          },
+          "includedSongsCount": {
+            "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "bandId",
+          "name",
+          "description",
+          "price",
+          "durationMinutes",
+          "includedSongsCount",
+          "isActive",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "BandAddonResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          },
+          "price": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "bandId",
+          "name",
+          "description",
+          "price",
+          "isActive",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "BandContactResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contactType": {
+            "type": "string"
+          },
+          "contactValue": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "bandId",
+          "contactType",
+          "contactValue"
+        ]
+      },
+      "PerformanceTypeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description"
+        ]
+      },
+      "BandResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          },
+          "bandType": {
+            "type": "string"
+          },
+          "basePrice": {
+            "type": "string",
+            "example": "350.00"
+          },
+          "genreId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true
+          },
+          "categoryId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true
+          },
+          "bandComposition": {
+            "type": "object",
+            "nullable": true
+          },
+          "memberCount": {
+            "type": "object",
+            "nullable": true
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandMediaResponseDto"
+            }
+          },
+          "songs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandSongResponseDto"
+            }
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandPackageResponseDto"
+            }
+          },
+          "addons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandAddonResponseDto"
+            }
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandContactResponseDto"
+            }
+          },
+          "performanceTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PerformanceTypeResponseDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "bandType",
+          "basePrice",
+          "genreId",
+          "categoryId",
+          "bandComposition",
+          "memberCount",
+          "properties",
+          "media",
+          "songs",
+          "packages",
+          "addons",
+          "contacts",
+          "performanceTypes",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "BandUploadResponseDto": {
+        "type": "object",
+        "properties": {
+          "mediaUrl": {
+            "type": "string",
+            "example": "/uploads/bands/example.png"
+          }
+        },
+        "required": [
+          "mediaUrl"
+        ]
+      },
+      "BandMediaDto": {
+        "type": "object",
+        "properties": {
+          "mediaUrl": {
+            "type": "string",
+            "example": "https://example.com/band-image.jpg"
+          },
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video"
+            ],
+            "example": "image"
+          }
+        },
+        "required": [
+          "mediaUrl",
+          "mediaType"
+        ]
+      },
+      "BandSongDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Ya Sham",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "BandPackageDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Premium Package",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "description": {
+            "type": "string",
+            "example": "Includes a full traditional performance"
+          },
+          "price": {
+            "type": "number",
+            "example": 350,
+            "minimum": 0
+          },
+          "durationMinutes": {
+            "type": "number",
+            "example": 120,
+            "minimum": 1
+          },
+          "includedSongsCount": {
+            "type": "number",
+            "example": 8,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name",
+          "price",
+          "durationMinutes"
+        ]
+      },
+      "BandAddonDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Stage Lighting",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "description": {
+            "type": "string",
+            "example": "Professional stage lighting setup"
+          },
+          "price": {
+            "type": "number",
+            "example": 100,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name",
+          "price"
+        ]
+      },
+      "BandContactDto": {
+        "type": "object",
+        "properties": {
+          "contactType": {
+            "type": "string",
+            "example": "phone",
+            "maxLength": 50
+          },
+          "contactValue": {
+            "type": "string",
+            "example": "0999999999",
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "contactType",
+          "contactValue"
+        ]
       },
       "CreateBandDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Layali Al Sham",
+            "minLength": 2,
+            "maxLength": 150
+          },
+          "description": {
+            "type": "string",
+            "example": "Traditional Levantine music band"
+          },
+          "bandType": {
+            "type": "string",
+            "example": "Traditional",
+            "maxLength": 50
+          },
+          "basePrice": {
+            "type": "number",
+            "example": 350,
+            "minimum": 0
+          },
+          "genreId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bandComposition": {
+            "type": "string",
+            "example": "6 musicians and 4 dancers"
+          },
+          "memberCount": {
+            "type": "number",
+            "example": 10,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "properties": {
+            "type": "object",
+            "example": {
+              "rating": 4.8,
+              "reviewCount": 128
+            },
+            "additionalProperties": true
+          },
+          "performanceTypeIds": {
+            "example": [
+              "550e8400-e29b-41d4-a716-446655440000"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandMediaDto"
+            }
+          },
+          "songs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandSongDto"
+            }
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandPackageDto"
+            }
+          },
+          "addons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandAddonDto"
+            }
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandContactDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "bandType"
+        ]
       },
       "UpdateBandDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Layali Al Sham",
+            "minLength": 2,
+            "maxLength": 150
+          },
+          "description": {
+            "type": "string",
+            "example": "Traditional Levantine music band"
+          },
+          "bandType": {
+            "type": "string",
+            "example": "Traditional",
+            "maxLength": 50
+          },
+          "basePrice": {
+            "type": "number",
+            "example": 350,
+            "minimum": 0
+          },
+          "genreId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bandComposition": {
+            "type": "string",
+            "example": "6 musicians and 4 dancers"
+          },
+          "memberCount": {
+            "type": "number",
+            "example": 10,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "properties": {
+            "type": "object",
+            "example": {
+              "rating": 4.8,
+              "reviewCount": 128
+            },
+            "additionalProperties": true
+          },
+          "performanceTypeIds": {
+            "example": [
+              "550e8400-e29b-41d4-a716-446655440000"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandMediaDto"
+            }
+          },
+          "songs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandSongDto"
+            }
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandPackageDto"
+            }
+          },
+          "addons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandAddonDto"
+            }
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BandContactDto"
+            }
+          }
+        }
+      },
+      "ThemeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Middle Eastern"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "StyleResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Shami"
+          },
+          "theme": {
+            "$ref": "#/components/schemas/ThemeResponseDto"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "theme",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "ThemeWithStylesResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Middle Eastern"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "styles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StyleResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "updatedAt",
+          "styles"
+        ]
+      },
+      "EventPerformanceResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Traditional Dabkeh"
+          },
+          "durationMinutes": {
+            "type": "number",
+            "example": 30
+          },
+          "defaultPerformersCount": {
+            "type": "number",
+            "example": 8
+          },
+          "estimatedPrice": {
+            "type": "string",
+            "example": "250.00",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "durationMinutes",
+          "defaultPerformersCount",
+          "estimatedPrice",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "EventPerformanceWithRelationsResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Traditional Dabkeh"
+          },
+          "durationMinutes": {
+            "type": "number",
+            "example": 30
+          },
+          "defaultPerformersCount": {
+            "type": "number",
+            "example": 8
+          },
+          "estimatedPrice": {
+            "type": "string",
+            "example": "250.00",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "style": {
+            "$ref": "#/components/schemas/StyleResponseDto"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "durationMinutes",
+          "defaultPerformersCount",
+          "estimatedPrice",
+          "createdAt",
+          "updatedAt",
+          "style"
+        ]
       },
       "CreatePaymentDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "paymentType": {
+            "type": "string",
+            "enum": [
+              "deposit",
+              "full"
+            ],
+            "example": "deposit",
+            "description": "Payment type"
+          }
+        },
+        "required": [
+          "paymentType"
+        ]
+      },
+      "PaymentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "example": "255.00"
+          },
+          "paymentType": {
+            "type": "string",
+            "enum": [
+              "deposit",
+              "full"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "paid",
+              "failed"
+            ]
+          },
+          "providerReference": {
+            "type": "object",
+            "nullable": true,
+            "example": "PAY-123456"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "bookingId",
+          "amount",
+          "paymentType",
+          "status",
+          "providerReference",
+          "paidAt",
+          "createdAt"
+        ]
       }
     }
   }

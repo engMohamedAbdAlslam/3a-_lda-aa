@@ -27,6 +27,22 @@ async function generateOpenApi() {
 
     const document = SwaggerModule.createDocument(app, config);
 
+    const metricsOperation = document.paths['/api/v1/metrics']?.get;
+
+    if (metricsOperation) {
+      metricsOperation.responses['200'] = {
+        description: 'Prometheus metrics in text exposition format.',
+        content: {
+          'text/plain': {
+            schema: {
+              type: 'string',
+              example: '# HELP process_cpu_user_seconds_total Total user CPU time.',
+            },
+          },
+        },
+      };
+    }
+
 document.servers = [
   {
     url: 'http://localhost:3000',

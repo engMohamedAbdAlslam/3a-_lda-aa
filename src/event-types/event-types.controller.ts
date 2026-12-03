@@ -20,7 +20,17 @@ import { RequirePermissions } from '../common/decorators/require-permissions.dec
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 import { ParseUUIDPipe } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiOkResponse,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiConflictResponse,
+  ApiNotFoundResponse,
+} from '@nestjs/swagger';
+import { EventTypeResponseDto } from './dto/event-type-response.dto.js';
 
 @ApiTags('Event Types')
 @ApiBearerAuth()
@@ -29,12 +39,17 @@ export class EventTypesController {
   constructor(private readonly eventTypesService: EventTypesService) {}
 
   @Get()
+  @ApiOperation({ summary: 'Get all event types' })
+  @ApiOkResponse({ description: 'List of event types', type: EventTypeResponseDto, isArray: true })
   @UseGuards(JwtAuthGuard)
   async findAll(@CurrentUser() user: AuthenticatedUser) {
     return this.eventTypesService.findAll();
   }
 
   @Post()
+  @ApiOperation({ summary: 'Create an event type' })
+  @ApiCreatedResponse({ description: 'Event type created successfully', type: EventTypeResponseDto })
+  @ApiConflictResponse({ description: 'Event type name already exists' })
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions('event_types.create')
   async create(@Body() dto: CreateEventTypeDto) {
@@ -42,6 +57,10 @@ export class EventTypesController {
   }
 
   @Patch(':id')
+  @ApiOperation({ summary: 'Update an event type' })
+  @ApiOkResponse({ description: 'Event type updated successfully', type: EventTypeResponseDto })
+  @ApiNotFoundResponse({ description: 'Event type not found' })
+  @ApiConflictResponse({ description: 'Event type name already exists' })
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions('event_types.update')
   async update(
@@ -52,6 +71,10 @@ export class EventTypesController {
   }
 
   @Delete(':id')
+  @ApiOperation({ summary: 'Delete an event type' })
+  @ApiNoContentResponse({ description: 'Event type deleted successfully' })
+  @ApiNotFoundResponse({ description: 'Event type not found' })
+  @ApiConflictResponse({ description: 'Event type is used by existing bookings' })
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions('event_types.delete')
   @HttpCode(HttpStatus.NO_CONTENT)

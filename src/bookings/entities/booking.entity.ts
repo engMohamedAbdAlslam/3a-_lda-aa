@@ -13,7 +13,7 @@ import { EventType } from '../../event-types/entities/event-type.entity.js';
 import { User } from '../../users/entities/user.entity.js';
 
 @Entity('bookings')
-@Index('IDX_bookings_user_id', ['userId'])
+@Index('IDX_bookings_user_id_created_at', ['userId', 'createdAt'])
 @Index('IDX_bookings_band_id_event_date', ['bandId', 'eventDate'])
 @Index('IDX_bookings_status_id', ['statusId'])
 export class Booking {
