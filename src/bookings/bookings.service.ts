@@ -313,133 +313,115 @@ export class BookingsService {
     userId?: string,
     role = 'admin',
   ): Promise<BookingResponseDto> {
-    let slotReserved = false;
-    let paidPayments: Payment[] = [];
+    const { booking, paidPayments } = await this.dataSource.transaction(async (manager) => {
+      const bookingsRepository = manager.getRepository(Booking);
+      let paidPayments: Payment[] = [];
 
-    try {
-      const booking = await this.dataSource.transaction(async (manager) => {
-        const bookingsRepository = manager.getRepository(Booking);
-        const lockedBooking = await bookingsRepository.findOne({
-          where: { id },
-          lock: { mode: 'pessimistic_write' },
-        });
-
-        if (!lockedBooking) {
-          throw new NotFoundException('Booking not found');
-        }
-
-        if (
-          target === 'cancelled' &&
-          lockedBooking.userId !== userId &&
-          !isAdmin({ role })
-        ) {
-          throw new NotFoundException('Booking not found');
-        }
-
-        const currentStatus = await manager
-          .getRepository(BookingStatus)
-          .findOne({ where: { id: lockedBooking.statusId } });
-
-        if (!currentStatus) {
-          throw new InternalServerErrorException('Booking status is missing');
-        }
-
-        const from = currentStatus.name;
-
-        if (!isBookingTransitionAllowed(from, target)) {
-          throw new ConflictException(`Transition from ${from} to ${target} is not allowed`);
-        }
-
-        const targetStatus = await manager
-          .getRepository(BookingStatus)
-          .findOne({ where: { name: target } });
-
-        if (!targetStatus) {
-          throw new InternalServerErrorException(`Booking status ${target} is missing`);
-        }
-
-        if (from === 'pending' && target === 'confirmed') {
-          const totalCents = parseDecimalToCents(asText(lockedBooking.totalPrice));
-
-          if (lockedBooking.bookingType === 'custom' && totalCents <= 0) {
-            throw new ConflictException('A custom booking requires a quote before confirmation');
-          }
-
-          const times = this.getStoredTimes(lockedBooking);
-          const available = await this.bandsGateway.isBandAvailable(
-            lockedBooking.bandId,
-            times.startsAt,
-            times.endsAt,
-            manager,
-          );
-
-          if (!available) {
-            throw new ConflictException('Band is not available at the requested time');
-          }
-        }
-
-        if (from === 'confirmed' && target === 'completed') {
-          const times = this.getStoredTimes(lockedBooking);
-
-          if (new Date() <= times.endsAt) {
-            throw new ConflictException('The event has not ended yet');
-          }
-        }
-
-        const saved = await bookingsRepository.save({
-          ...lockedBooking,
-          statusId: targetStatus.id,
-          updatedAt: new Date(),
-        } as Booking);
-
-        if (target === 'confirmed') {
-          const times = this.getStoredTimes(lockedBooking);
-          await this.bandsGateway.reserveSlot(
-            lockedBooking.bandId,
-            times.startsAt,
-            times.endsAt,
-            lockedBooking.id,
-            manager,
-          );
-          slotReserved = true;
-        }
-
-        if (target === 'cancelled' && from === 'confirmed') {
-          await this.bandsGateway.releaseSlot(lockedBooking.id, manager);
-        }
-
-        if (target === 'cancelled') {
-          paidPayments = await manager.getRepository(Payment).find({
-            where: { bookingId: lockedBooking.id, status: 'paid' },
-          });
-        }
-
-        return saved;
+      const lockedBooking = await bookingsRepository.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
       });
 
-      if (target === 'cancelled' && paidPayments.length > 0) {
-        const paidCents = paidPayments.reduce(
-          (sum, payment) => sum + parseDecimalToCents(asText(payment.amount)),
-          0,
+      if (!lockedBooking) {
+        throw new NotFoundException('Booking not found');
+      }
+
+      if (target === 'cancelled' && lockedBooking.userId !== userId && !isAdmin({ role })) {
+        throw new NotFoundException('Booking not found');
+      }
+
+      const currentStatus = await manager
+        .getRepository(BookingStatus)
+        .findOne({ where: { id: lockedBooking.statusId } });
+
+      if (!currentStatus) {
+        throw new InternalServerErrorException('Booking status is missing');
+      }
+
+      const from = currentStatus.name;
+
+      if (!isBookingTransitionAllowed(from, target)) {
+        throw new ConflictException(`Transition from ${from} to ${target} is not allowed`);
+      }
+
+      const targetStatus = await manager
+        .getRepository(BookingStatus)
+        .findOne({ where: { name: target } });
+
+      if (!targetStatus) {
+        throw new InternalServerErrorException(`Booking status ${target} is missing`);
+      }
+
+      if (from === 'pending' && target === 'confirmed') {
+        const totalCents = parseDecimalToCents(asText(lockedBooking.totalPrice));
+
+        if (lockedBooking.bookingType === 'custom' && totalCents <= 0) {
+          throw new ConflictException('A custom booking requires a quote before confirmation');
+        }
+
+        const times = this.getStoredTimes(lockedBooking);
+        const available = await this.bandsGateway.isBandAvailable(
+          lockedBooking.bandId,
+          times.startsAt,
+          times.endsAt,
+          manager,
         );
-        this.logger.warn(
-          `Booking ${id} cancelled with paid amount ${decimalStringFromCents(paidCents)}; no refund created`,
+
+        if (!available) {
+          throw new ConflictException('Band is not available at the requested time');
+        }
+      }
+
+      if (from === 'confirmed' && target === 'completed') {
+        const times = this.getStoredTimes(lockedBooking);
+
+        if (new Date() <= times.endsAt) {
+          throw new ConflictException('The event has not ended yet');
+        }
+      }
+
+      const saved = await bookingsRepository.save({
+        ...lockedBooking,
+        statusId: targetStatus.id,
+        updatedAt: new Date(),
+      } as Booking);
+
+      if (target === 'confirmed') {
+        const times = this.getStoredTimes(lockedBooking);
+        await this.bandsGateway.reserveSlot(
+          lockedBooking.bandId,
+          times.startsAt,
+          times.endsAt,
+          lockedBooking.id,
+          manager,
         );
       }
 
-      return await this.buildDetail(booking, target);
-    } catch (error) {
-      if (slotReserved) {
-        try {
-          await this.bandsGateway.releaseSlot(id);
-        } catch (compensationError) {
-          this.logger.error(
-            `releaseSlot compensation failed for booking ${id}: ${String(compensationError)}`,
-          );
-        }
+      if (target === 'cancelled' && from === 'confirmed') {
+        await this.bandsGateway.releaseSlot(lockedBooking.id, manager);
       }
-      throw error;
+
+      if (target === 'cancelled') {
+        paidPayments = await manager.getRepository(Payment).find({
+          where: { bookingId: lockedBooking.id, status: 'paid' },
+        });
+      }
+
+      return { booking: saved, paidPayments };
+    });
+
+    if (target === 'cancelled' && paidPayments.length > 0) {
+      const paidCents = paidPayments.reduce(
+        (sum, payment) => sum + parseDecimalToCents(asText(payment.amount)),
+        0,
+      );
+      this.logger.warn(
+        `Booking ${id} cancelled with paid amount ${decimalStringFromCents(paidCents)}; no refund created`,
+      );
     }
+
+    // Response reads happen after commit and must not undo the committed reservation.
+    return await this.buildDetail(booking, target);
   }
 
   async quoteBooking(id: string, dto: QuoteBookingDto): Promise<BookingResponseDto> {
