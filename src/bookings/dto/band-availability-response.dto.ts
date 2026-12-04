@@ -1,10 +1,16 @@
 ﻿export interface AvailableSlotDto {
-  startsAt: string;
-  endsAt: string;
+  startAt: string;
+  endAt: string;
+}
+
+export interface BandAvailabilityDayDto {
+  date: string;
+  availableSlots: AvailableSlotDto[];
 }
 
 export interface BandAvailabilityResponseDto {
-  date: string;
+  startDate: string;
+  endDate: string;
   durationMinutes: number;
-  availableSlots: AvailableSlotDto[];
+  days: BandAvailabilityDayDto[];
 }

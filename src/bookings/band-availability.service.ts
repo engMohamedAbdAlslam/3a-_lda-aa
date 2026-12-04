@@ -9,12 +9,17 @@ import {
 } from '../common/constants/app.constants.js';
 import { Availability } from '../integrations/bands/availability.entity.js';
 import {
+  addCalendarDays,
   DefaultAvailabilityWindowProvider,
   formatInAppTimezone,
   getTodayInAppTimezone,
   type AvailabilityWindowProvider,
 } from './availability-window.provider.js';
-import type { BandAvailabilityResponseDto } from './dto/band-availability-response.dto.js';
+import type {
+  AvailableSlotDto,
+  BandAvailabilityDayDto,
+  BandAvailabilityResponseDto,
+} from './dto/band-availability-response.dto.js';
 import { isValidCalendarDate } from './booking.utils.js';
 
 @Injectable()
@@ -32,12 +37,17 @@ export class BandAvailabilityService {
 
   async getAvailability(
     bandId: string,
-    date: string,
+    startDate: string,
     packageId: string,
     now = new Date(),
   ): Promise<BandAvailabilityResponseDto> {
-    if (!isValidCalendarDate(date)) {
-      throw new BadRequestException('date must be a real calendar date');
+    if (!isValidCalendarDate(startDate)) {
+      throw new BadRequestException('startDate must be a real calendar date');
+    }
+
+    const todayInAppTimezone = getTodayInAppTimezone(now, APP_TIMEZONE);
+    if (startDate < todayInAppTimezone) {
+      throw new BadRequestException('startDate must not be earlier than the current date in APP_TIMEZONE');
     }
 
     const band = await this.bandsRepository.findOne({ where: { id: bandId } });
@@ -61,47 +71,56 @@ export class BandAvailabilityService {
       throw new BadRequestException('Package duration is invalid');
     }
 
-    const { startsAt: windowStart, endsAt: windowEnd } = this.windowProvider.getWorkingWindow(date);
+    const endDate = addCalendarDays(startDate, 6);
+    const { startsAt: rangeStart } = this.windowProvider.getWorkingWindow(startDate);
+    const { endsAt: rangeEnd } = this.windowProvider.getWorkingWindow(endDate);
     const durationMs = durationMinutes * 60_000;
     const intervalMs = SLOT_INTERVAL_MINUTES * 60_000;
 
     const reserved = await this.availabilityRepository
       .createQueryBuilder('availability')
       .where('availability.bandId = :bandId', { bandId })
-      .andWhere('availability.startsAt < :windowEnd', { windowEnd })
-      .andWhere('availability.endsAt > :windowStart', { windowStart })
+      .andWhere('availability.startsAt < :rangeEnd', { rangeEnd })
+      .andWhere('availability.endsAt > :rangeStart', { rangeStart })
       .getMany();
 
-    const isToday = date === getTodayInAppTimezone(now, APP_TIMEZONE);
-    const availableSlots: BandAvailabilityResponseDto['availableSlots'] = [];
+    const days: BandAvailabilityDayDto[] = [];
+    for (let offset = 0; offset < 7; offset += 1) {
+      const date = addCalendarDays(startDate, offset);
+      const { startsAt: windowStart, endsAt: windowEnd } = this.windowProvider.getWorkingWindow(date);
+      const isToday = date === todayInAppTimezone;
+      const availableSlots: AvailableSlotDto[] = [];
 
-    for (
-      let candidateStartMs = windowStart.getTime();
-      candidateStartMs + durationMs <= windowEnd.getTime();
-      candidateStartMs += intervalMs
-    ) {
-      const candidateStart = new Date(candidateStartMs);
-      const candidateEnd = new Date(candidateStartMs + durationMs);
+      for (
+        let candidateStartMs = windowStart.getTime();
+        candidateStartMs + durationMs <= windowEnd.getTime();
+        candidateStartMs += intervalMs
+      ) {
+        const candidateStart = new Date(candidateStartMs);
+        const candidateEnd = new Date(candidateStartMs + durationMs);
 
-      if (isToday && candidateStart.getTime() <= now.getTime()) {
-        continue;
+        if (isToday && candidateStart.getTime() <= now.getTime()) {
+          continue;
+        }
+
+        const overlaps = reserved.some(
+          (slot) =>
+            candidateStart.getTime() < slot.endsAt.getTime() &&
+            candidateEnd.getTime() > slot.startsAt.getTime(),
+        );
+        if (overlaps) {
+          continue;
+        }
+
+        availableSlots.push({
+          startAt: formatInAppTimezone(candidateStart),
+          endAt: formatInAppTimezone(candidateEnd),
+        });
       }
 
-      const overlaps = reserved.some(
-        (slot) =>
-          candidateStart.getTime() < slot.endsAt.getTime() &&
-          candidateEnd.getTime() > slot.startsAt.getTime(),
-      );
-      if (overlaps) {
-        continue;
-      }
-
-      availableSlots.push({
-        startsAt: formatInAppTimezone(candidateStart),
-        endsAt: formatInAppTimezone(candidateEnd),
-      });
+      days.push({ date, availableSlots });
     }
 
-    return { date, durationMinutes, availableSlots };
+    return { startDate, endDate, durationMinutes, days };
   }
 }

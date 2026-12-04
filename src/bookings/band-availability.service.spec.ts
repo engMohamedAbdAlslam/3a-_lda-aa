@@ -9,6 +9,8 @@ import { BandAvailabilityService } from './band-availability.service.js';
 const BAND_ID = '11111111-1111-4111-8111-111111111111';
 const OTHER_BAND_ID = '22222222-2222-4222-8222-222222222222';
 const PACKAGE_ID = '33333333-3333-4333-8333-333333333333';
+const FUTURE_START_DATE = '2026-12-25';
+const DAY_BEFORE_FUTURE_START = new Date('2026-12-24T00:00:00+03:00');
 
 function packageFixture(overrides: Partial<BandPackage> = {}): BandPackage {
   return {
@@ -45,23 +47,23 @@ describe('BandAvailabilityService', () => {
 
   const availabilityRepository = {
     createQueryBuilder: vi.fn(() => {
-      const filters: { bandId?: string; windowStart?: Date; windowEnd?: Date } = {};
+      const filters: { bandId?: string; rangeStart?: Date; rangeEnd?: Date } = {};
       const qb: any = {
         where: vi.fn((_sql: string, params: any) => {
           filters.bandId = params.bandId;
           return qb;
         }),
         andWhere: vi.fn((sql: string, params: any) => {
-          if (sql.includes('availability.startsAt < :windowEnd')) filters.windowEnd = params.windowEnd;
-          if (sql.includes('availability.endsAt > :windowStart')) filters.windowStart = params.windowStart;
+          if (sql.includes('availability.startsAt < :rangeEnd')) filters.rangeEnd = params.rangeEnd;
+          if (sql.includes('availability.endsAt > :rangeStart')) filters.rangeStart = params.rangeStart;
           return qb;
         }),
         getMany: vi.fn(async () =>
           availabilityRows.filter(
             (row) =>
               row.bandId === filters.bandId &&
-              row.startsAt < (filters.windowEnd as Date) &&
-              row.endsAt > (filters.windowStart as Date),
+              row.startsAt < (filters.rangeEnd as Date) &&
+              row.endsAt > (filters.rangeStart as Date),
           ),
         ),
       };
@@ -87,125 +89,171 @@ describe('BandAvailabilityService', () => {
     service = module.get(BandAvailabilityService);
   });
 
-  it('returns slots every 15 minutes within working hours', async () => {
-    const result = await service.getAvailability(BAND_ID, '2026-12-25', PACKAGE_ID, new Date('2026-12-24T00:00:00+03:00'));
+  it('rejects a startDate earlier than the server date in APP_TIMEZONE', async () => {
+    await expect(
+      service.getAvailability(BAND_ID, '2026-12-23', PACKAGE_ID, new Date('2026-12-24T00:00:00+03:00')),
+    ).rejects.toMatchObject({
+      status: 400,
+      message: 'startDate must not be earlier than the current date in APP_TIMEZONE',
+    });
+  });
 
-    expect(result.date).toBe('2026-12-25');
+  it('accepts today as startDate using APP_TIMEZONE', async () => {
+    const result = await service.getAvailability(
+      BAND_ID,
+      '2026-12-24',
+      PACKAGE_ID,
+      new Date('2026-12-23T22:00:00.000Z'),
+    );
+
+    expect(result.startDate).toBe('2026-12-24');
+    expect(result.days).toHaveLength(7);
+  });
+
+  it('accepts a future startDate using APP_TIMEZONE', async () => {
+    const result = await service.getAvailability(BAND_ID, FUTURE_START_DATE, PACKAGE_ID, DAY_BEFORE_FUTURE_START);
+
+    expect(result.startDate).toBe(FUTURE_START_DATE);
+    expect(result.days[0].date).toBe(FUTURE_START_DATE);
+  });
+
+  it('rejects a startDate that is not a real calendar date', async () => {
+    await expect(
+      service.getAvailability(BAND_ID, '2026-02-30', PACKAGE_ID, new Date('2026-02-01T00:00:00+03:00')),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('returns exactly seven calendar days including the start date', async () => {
+    const result = await service.getAvailability(BAND_ID, FUTURE_START_DATE, PACKAGE_ID, DAY_BEFORE_FUTURE_START);
+
+    expect(result.startDate).toBe('2026-12-25');
+    expect(result.endDate).toBe('2026-12-31');
     expect(result.durationMinutes).toBe(120);
-    expect(result.availableSlots).toHaveLength(49); // 09:00..21:00 inclusive in 15-min steps
-    expect(result.availableSlots[0]).toEqual({
-      startsAt: '2026-12-25T09:00:00+03:00',
-      endsAt: '2026-12-25T11:00:00+03:00',
-    });
-    expect(result.availableSlots[1].startsAt).toBe('2026-12-25T09:15:00+03:00');
-    expect(result.availableSlots.at(-1)).toEqual({
-      startsAt: '2026-12-25T21:00:00+03:00',
-      endsAt: '2026-12-25T23:00:00+03:00',
-    });
+    expect(result.days.map((day) => day.date)).toEqual([
+      '2026-12-25',
+      '2026-12-26',
+      '2026-12-27',
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+    ]);
+  });
+
+  it('returns an empty availableSlots array for a day with no available slots', async () => {
+    availabilityRows = [availabilityFixture('2026-12-25T06:00:00.000Z', '2026-12-25T20:00:00.000Z')];
+    const result = await service.getAvailability(BAND_ID, FUTURE_START_DATE, PACKAGE_ID, DAY_BEFORE_FUTURE_START);
+
+    expect(result.days[0].availableSlots).toEqual([]);
+    expect(result.days[1].availableSlots).toHaveLength(49);
+  });
+
+  it('calculates slots every 15 minutes for each day in the seven-day window', async () => {
+    const result = await service.getAvailability(BAND_ID, FUTURE_START_DATE, PACKAGE_ID, DAY_BEFORE_FUTURE_START);
+
+    expect(result.days).toHaveLength(7);
+    for (const day of result.days) {
+      expect(day.availableSlots).toHaveLength(49);
+      expect(day.availableSlots[0]).toEqual({
+        startAt: `${day.date}T09:00:00+03:00`,
+        endAt: `${day.date}T11:00:00+03:00`,
+      });
+      expect(day.availableSlots[1].startAt).toBe(`${day.date}T09:15:00+03:00`);
+      expect(day.availableSlots.at(-1)).toEqual({
+        startAt: `${day.date}T21:00:00+03:00`,
+        endAt: `${day.date}T23:00:00+03:00`,
+      });
+    }
+  });
+
+  it('crosses a month boundary when building the seven calendar days', async () => {
+    const result = await service.getAvailability(BAND_ID, '2026-12-29', PACKAGE_ID, new Date('2026-12-28T00:00:00+03:00'));
+
+    expect(result.days.map((day) => day.date)).toEqual([
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-01',
+      '2027-01-02',
+      '2027-01-03',
+      '2027-01-04',
+    ]);
+    expect(result.endDate).toBe('2027-01-04');
+    expect(result.days[3].availableSlots[0].startAt).toBe('2027-01-01T09:00:00+03:00');
+  });
+
+  it('does not return past slots on the current day using APP_TIMEZONE', async () => {
+    const result = await service.getAvailability(
+      BAND_ID,
+      '2026-12-24',
+      PACKAGE_ID,
+      new Date('2026-12-24T06:05:00.000Z'),
+    );
+
+    expect(result.days[0].availableSlots[0].startAt).toBe('2026-12-24T09:15:00+03:00');
+    expect(result.days[0].availableSlots.some((slot) => slot.startAt === '2026-12-24T09:00:00+03:00')).toBe(false);
+    expect(result.days[1].availableSlots[0].startAt).toBe('2026-12-25T09:00:00+03:00');
+  });
+
+  it('excludes slots that overlap an availability record', async () => {
+    availabilityRows = [availabilityFixture('2026-12-25T16:00:00.000Z', '2026-12-25T18:00:00.000Z')];
+    const result = await service.getAvailability(BAND_ID, FUTURE_START_DATE, PACKAGE_ID, DAY_BEFORE_FUTURE_START);
+
+    const starts = result.days[0].availableSlots.map((slot) => slot.startAt);
+    expect(starts).not.toContain('2026-12-25T17:15:00+03:00');
+    expect(starts).not.toContain('2026-12-25T19:00:00+03:00');
+    expect(starts).not.toContain('2026-12-25T20:45:00+03:00');
+    expect(starts).toContain('2026-12-25T17:00:00+03:00');
+    expect(starts).toContain('2026-12-25T21:00:00+03:00');
+  });
+
+  it('does not treat pending bookings as busy because only availability rows are read', async () => {
+    const result = await service.getAvailability(BAND_ID, FUTURE_START_DATE, PACKAGE_ID, DAY_BEFORE_FUTURE_START);
+
+    expect(result.days).toHaveLength(7);
+    expect(availabilityRepository.createQueryBuilder).toHaveBeenCalledTimes(1);
   });
 
   it('does not return a slot that would exceed the end of working hours', async () => {
     packagesRepository.findOne.mockResolvedValue(packageFixture({ durationMinutes: 180 }));
-    const result = await service.getAvailability(BAND_ID, '2026-12-25', PACKAGE_ID, new Date('2026-12-24T00:00:00+03:00'));
+    const result = await service.getAvailability(BAND_ID, FUTURE_START_DATE, PACKAGE_ID, DAY_BEFORE_FUTURE_START);
 
-    expect(result.availableSlots.at(-1)).toEqual({
-      startsAt: '2026-12-25T20:00:00+03:00',
-      endsAt: '2026-12-25T23:00:00+03:00',
+    expect(result.days[0].availableSlots.at(-1)).toEqual({
+      startAt: '2026-12-25T20:00:00+03:00',
+      endAt: '2026-12-25T23:00:00+03:00',
     });
-    expect(result.availableSlots.some((s) => s.startsAt === '2026-12-25T20:15:00+03:00')).toBe(false);
-  });
-
-  it('excludes slots that overlap an availability record', async () => {
-    availabilityRows = [availabilityFixture('2026-12-25T16:00:00.000Z', '2026-12-25T18:00:00.000Z')]; // 19:00-21:00 +03
-    const result = await service.getAvailability(BAND_ID, '2026-12-25', PACKAGE_ID, new Date('2026-12-24T00:00:00+03:00'));
-
-    const starts = result.availableSlots.map((s) => s.startsAt);
-    expect(starts).not.toContain('2026-12-25T17:15:00+03:00');
-    expect(starts).not.toContain('2026-12-25T19:00:00+03:00');
-    expect(starts).not.toContain('2026-12-25T20:45:00+03:00');
-  });
-
-  it('allows adjacent slots around a reservation', async () => {
-    availabilityRows = [availabilityFixture('2026-12-25T16:00:00.000Z', '2026-12-25T18:00:00.000Z')]; // 19:00-21:00 +03
-    const result = await service.getAvailability(BAND_ID, '2026-12-25', PACKAGE_ID, new Date('2026-12-24T00:00:00+03:00'));
-
-    const starts = result.availableSlots.map((s) => s.startsAt);
-    expect(starts).toContain('2026-12-25T17:00:00+03:00'); // ends 19:00
-    expect(starts).toContain('2026-12-25T21:00:00+03:00'); // starts 21:00
-  });
-
-  it('does not treat pending bookings as busy because only availability rows are read', async () => {
-    availabilityRows = [];
-    const result = await service.getAvailability(BAND_ID, '2026-12-25', PACKAGE_ID, new Date('2026-12-24T00:00:00+03:00'));
-    expect(result.availableSlots).toHaveLength(49);
-    expect(availabilityRepository.createQueryBuilder).toHaveBeenCalledTimes(1);
-  });
-
-  it('excludes a slot when a reservation starts before it and ends inside it', async () => {
-    availabilityRows = [availabilityFixture('2026-12-25T06:30:00.000Z', '2026-12-25T07:30:00.000Z')]; // 09:30-10:30 +03
-    const result = await service.getAvailability(BAND_ID, '2026-12-25', PACKAGE_ID, new Date('2026-12-24T00:00:00+03:00'));
-    const starts = result.availableSlots.map((s) => s.startsAt);
-    expect(starts).not.toContain('2026-12-25T09:00:00+03:00'); // 09:00-11:00 overlaps
-    expect(starts).not.toContain('2026-12-25T09:15:00+03:00');
-  });
-
-  it('excludes a slot when a reservation starts inside it and ends after it', async () => {
-    availabilityRows = [availabilityFixture('2026-12-25T07:30:00.000Z', '2026-12-25T08:30:00.000Z')]; // 10:30-11:30 +03
-    const result = await service.getAvailability(BAND_ID, '2026-12-25', PACKAGE_ID, new Date('2026-12-24T00:00:00+03:00'));
-    const starts = result.availableSlots.map((s) => s.startsAt);
-    expect(starts).not.toContain('2026-12-25T09:00:00+03:00'); // 09:00-11:00 overlaps
-    expect(starts).not.toContain('2026-12-25T10:15:00+03:00');
-  });
-
-  it('does not return past slots for today using +03:00 boundary', async () => {
-    const result = await service.getAvailability(
-      BAND_ID,
-      '2026-12-25',
-      PACKAGE_ID,
-      new Date('2026-12-25T06:05:00.000Z'), // 09:05 +03:00
-    );
-
-    expect(result.availableSlots[0].startsAt).toBe('2026-12-25T09:15:00+03:00');
-    expect(result.availableSlots.some((s) => s.startsAt === '2026-12-25T09:00:00+03:00')).toBe(false);
-  });
-
-  it('returns an empty array when no slots are available', async () => {
-    availabilityRows = [availabilityFixture('2026-12-25T06:00:00.000Z', '2026-12-25T20:00:00.000Z')]; // 09:00-23:00 +03
-    const result = await service.getAvailability(BAND_ID, '2026-12-25', PACKAGE_ID, new Date('2026-12-24T00:00:00+03:00'));
-    expect(result.availableSlots).toEqual([]);
-  });
-
-  it('rejects an invalid calendar date', async () => {
-    await expect(service.getAvailability(BAND_ID, '2026-02-30', PACKAGE_ID)).rejects.toBeInstanceOf(BadRequestException);
+    expect(result.days[0].availableSlots.some((slot) => slot.startAt === '2026-12-25T20:15:00+03:00')).toBe(false);
   });
 
   it('rejects a missing band', async () => {
     bandsRepository.findOne.mockResolvedValue(null);
-    await expect(service.getAvailability(BAND_ID, '2026-12-25', PACKAGE_ID)).rejects.toBeInstanceOf(NotFoundException);
+
+    await expect(
+      service.getAvailability(BAND_ID, FUTURE_START_DATE, PACKAGE_ID, DAY_BEFORE_FUTURE_START),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('rejects a missing package', async () => {
     packagesRepository.findOne.mockResolvedValue(null);
-    await expect(service.getAvailability(BAND_ID, '2026-12-25', PACKAGE_ID)).rejects.toBeInstanceOf(NotFoundException);
+
+    await expect(
+      service.getAvailability(BAND_ID, FUTURE_START_DATE, PACKAGE_ID, DAY_BEFORE_FUTURE_START),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('rejects a package that does not belong to the band', async () => {
     packagesRepository.findOne.mockResolvedValue(packageFixture({ bandId: OTHER_BAND_ID }));
-    await expect(service.getAvailability(BAND_ID, '2026-12-25', PACKAGE_ID)).rejects.toBeInstanceOf(BadRequestException);
+
+    await expect(
+      service.getAvailability(BAND_ID, FUTURE_START_DATE, PACKAGE_ID, DAY_BEFORE_FUTURE_START),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects an inactive package', async () => {
     packagesRepository.findOne.mockResolvedValue(packageFixture({ isActive: false }));
-    await expect(service.getAvailability(BAND_ID, '2026-12-25', PACKAGE_ID)).rejects.toBeInstanceOf(BadRequestException);
-  });
 
-  it('handles +03:00 boundary when checking if date is today', async () => {
-    const result = await service.getAvailability(
-      BAND_ID,
-      '2026-12-25',
-      PACKAGE_ID,
-      new Date('2026-12-24T21:30:00.000Z'), // 00:30 +03:00, already 2026-12-25 in app timezone
-    );
-    expect(result.availableSlots[0].startsAt).toBe('2026-12-25T09:00:00+03:00');
+    await expect(
+      service.getAvailability(BAND_ID, FUTURE_START_DATE, PACKAGE_ID, DAY_BEFORE_FUTURE_START),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

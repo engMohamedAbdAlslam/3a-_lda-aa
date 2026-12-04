@@ -58,3 +58,14 @@ export function getTodayInAppTimezone(now = new Date(), timezone = APP_TIMEZONE)
   const offsetMs = parseOffsetMs(timezone);
   return new Date(now.getTime() + offsetMs).toISOString().slice(0, 10);
 }
+
+export function addCalendarDays(date: string, days: number): string {
+  if (!isValidCalendarDate(date)) {
+    throw new BadRequestException('date must be a real calendar date');
+  }
+
+  const [year, month, day] = date.split('-').map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+
+  return shifted.toISOString().slice(0, 10);
+}
