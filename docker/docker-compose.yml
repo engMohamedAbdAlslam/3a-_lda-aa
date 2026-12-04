@@ -1,54 +1,54 @@
-services:
-  postgres:
-    image: postgres:16
-    container_name: 3a_alda
-    restart: unless-stopped
-    env_file:
-      - ./env/env.postgres
-    ports:
-      - "5433:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+  services:
+    postgres:
+      image: postgres:16
+      container_name: 3a_alda
+      restart: unless-stopped
+      env_file:
+        - ./env/env.postgres
+      ports:
+        - "5432:5432"
+      volumes:
+        - pgdata:/var/lib/postgresql/data
+      healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+        interval: 5s
+        timeout: 5s
+        retries: 10
 
-  redis:
-    image: redis:7-alpine
-    container_name: 3a_alda_redis
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
+    redis:
+      image: redis:7-alpine
+      container_name: 3a_alda_redis
+      restart: unless-stopped
+      ports:
+        - "6379:6379"
+      healthcheck:
+        test: ["CMD", "redis-cli", "ping"]
+        interval: 5s
+        timeout: 3s
+        retries: 10
 
-  prometheus:
-    image: mirror.gcr.io/prom/prometheus:v3.8.0
-    container_name: 3a_alda_prometheus
-    restart: unless-stopped
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheus_data:/prometheus
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    prometheus:
+      image: mirror.gcr.io/prom/prometheus:v3.8.0
+      container_name: 3a_alda_prometheus
+      restart: unless-stopped
+      ports:
+        - "9090:9090"
+      volumes:
+        - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+        - prometheus_data:/prometheus
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
 
-  grafana:
-    image: mirror.gcr.io/grafana/grafana:latest
-    container_name: 3a_alda_grafana
-    restart: unless-stopped
-    ports:
-      - "3001:3000"
-    volumes:
-      - grafana_data:/var/lib/grafana
+    grafana:
+      image: mirror.gcr.io/grafana/grafana:latest
+      container_name: 3a_alda_grafana
+      restart: unless-stopped
+      ports:
+        - "3001:3000"
+      volumes:
+        - grafana_data:/var/lib/grafana
 
-volumes:
-  pgdata:
-  prometheus_data:
-  grafana_data:
+  volumes:
+    pgdata:
+    prometheus_data:
+    grafana_data:

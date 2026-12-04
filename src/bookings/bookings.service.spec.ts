@@ -90,7 +90,7 @@ function bookingFixture(overrides: Partial<Booking> = {}): Booking {
     venueType: 'Hall',
     venueAddress: 'Street 1',
     totalPrice: '1400.00' as unknown as number,
-    depositAmount: '420.00' as unknown as number,
+    depositAmount: '280.00' as unknown as number,
     specialRequest: null,
     extraSongRequest: null,
     createdAt: new Date('2030-01-01T10:00:00.000Z'),
@@ -531,7 +531,7 @@ describe('BookingsService', () => {
         customDto({ addons: [{ addonId: IDS.addon1, quantity: 1 }] }),
       );
 
-      expect(result.depositAmount).toBe('60.00');
+      expect(result.depositAmount).toBe('40.00');
     });
 
     it('avoids floating point errors for 0.1 and 0.2 prices', async () => {
@@ -550,7 +550,7 @@ describe('BookingsService', () => {
       );
 
       expect(result.totalPrice).toBe('0.30');
-      expect(result.depositAmount).toBe('0.09');
+      expect(result.depositAmount).toBe('0.06');
     });
   });
 
@@ -627,7 +627,7 @@ describe('BookingsService', () => {
         {
           id: IDS.booking,
           bookingId: IDS.booking,
-          amount: '420.00',
+          amount: '280.00',
           paymentType: 'deposit',
           status: 'paid',
           providerReference: 'ref-1',
@@ -641,7 +641,7 @@ describe('BookingsService', () => {
       expect(result.payments?.[0]).toEqual({
         id: IDS.booking,
         bookingId: IDS.booking,
-        amount: '420.00',
+        amount: '280.00',
         paymentType: 'deposit',
         status: 'paid',
         providerReference: 'ref-1',
@@ -743,8 +743,14 @@ describe('BookingsService', () => {
       expect(readOrder).toEqual(['lock', 'currentStatus', 'targetStatus']);
       const startsAt = new Date('2030-06-15T15:00:00.000Z');
       const endsAt = new Date('2030-06-15T18:00:00.000Z');
-      expect(gateway.isBandAvailable).toHaveBeenCalledWith(IDS.band, startsAt, endsAt);
-      expect(gateway.reserveSlot).toHaveBeenCalledWith(IDS.band, startsAt, endsAt, IDS.booking);
+      expect(gateway.isBandAvailable).toHaveBeenCalledWith(IDS.band, startsAt, endsAt, manager);
+      expect(gateway.reserveSlot).toHaveBeenCalledWith(
+        IDS.band,
+        startsAt,
+        endsAt,
+        IDS.booking,
+        manager,
+      );
       expect(gatewayOrder).toEqual(['available', 'reserve']);
     });
 
@@ -900,14 +906,14 @@ describe('BookingsService', () => {
       const result = await service.changeStatus(IDS.booking, 'cancelled', IDS.user, 'user');
 
       expect(result.status).toBe('cancelled');
-      expect(gateway.releaseSlot).toHaveBeenCalledWith(IDS.booking);
+      expect(gateway.releaseSlot).toHaveBeenCalledWith(IDS.booking, manager);
       expect(gateway.reserveSlot).not.toHaveBeenCalled();
     });
 
     it('warns about paid payments without creating a refund', async () => {
       const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
       managerRepositories.payments.find.mockResolvedValue([
-        { amount: '420.00', status: 'paid' } as Payment,
+        { amount: '280.00', status: 'paid' } as Payment,
       ]);
 
       await service.changeStatus(IDS.booking, 'cancelled', IDS.user, 'user');
@@ -916,7 +922,7 @@ describe('BookingsService', () => {
         where: { bookingId: IDS.booking, status: 'paid' },
       });
       expect(warn).toHaveBeenCalledTimes(1);
-      expect(warn.mock.calls[0][0]).toContain('420.00');
+      expect(warn.mock.calls[0][0]).toContain('280.00');
       expect(warn.mock.calls[0][0]).toContain('no refund');
     });
 

@@ -45,7 +45,6 @@ async function bootstrap() {
         name: 'Authorization',
         in: 'header',
       },
-      'access-token',
     )
     .build();
 

@@ -370,6 +370,7 @@ export class BookingsService {
             lockedBooking.bandId,
             times.startsAt,
             times.endsAt,
+            manager,
           );
 
           if (!available) {
@@ -398,12 +399,13 @@ export class BookingsService {
             times.startsAt,
             times.endsAt,
             lockedBooking.id,
+            manager,
           );
           slotReserved = true;
         }
 
         if (target === 'cancelled' && from === 'confirmed') {
-          await this.bandsGateway.releaseSlot(lockedBooking.id);
+          await this.bandsGateway.releaseSlot(lockedBooking.id, manager);
         }
 
         if (target === 'cancelled') {

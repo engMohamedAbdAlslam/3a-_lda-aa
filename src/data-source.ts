@@ -16,6 +16,7 @@ import { Review } from './reviews/entities/review.entity.js';
 
 import { Band } from './bands/entities/band.entity.js';
 import { BandMedia } from './bands/entities/band-media.entity.js';
+import { Availability } from './integrations/bands/availability.entity.js';
 import { Song } from './bands/entities/song.entity.js';
 import { BandPackage } from './bands/entities/band-package.entity.js';
 import { Addon } from './bands/entities/addon.entity.js';
@@ -59,6 +60,7 @@ export default new DataSource({
     Review,
     Band,
     BandMedia,
+    Availability,
     Song,
     BandPackage,
     Addon,
