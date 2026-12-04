@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -10,6 +11,7 @@ import { Booking } from '../../bookings/entities/booking.entity.js';
 import { User } from '../../users/entities/user.entity.js';
 
 @Entity('reviews')
+@Index('IDX_reviews_band_id_created_at', ['bandId', 'createdAt'])
 export class Review {
   @PrimaryGeneratedColumn('uuid')
   id: string;
