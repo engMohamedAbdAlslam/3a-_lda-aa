@@ -832,23 +832,20 @@ describe('BookingsService', () => {
       );
     });
 
-    it('releases the reserved slot when a later read fails', async () => {
+    it('keeps the committed availability when building the response fails', async () => {
+      const errorLog = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
       outerRepositories.songs.find.mockRejectedValue(new Error('read failed'));
 
       await expect(service.changeStatus(IDS.booking, 'confirmed')).rejects.toThrow('read failed');
+
+      expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+      expect(managerRepositories.bookings.save).toHaveBeenCalledTimes(1);
+      expect(managerRepositories.bookings.save).toHaveBeenCalledWith(
+        expect.objectContaining({ id: IDS.booking, statusId: 'status-confirmed' }),
+      );
       expect(gateway.reserveSlot).toHaveBeenCalledTimes(1);
-      expect(gateway.releaseSlot).toHaveBeenCalledTimes(1);
-      expect(gateway.releaseSlot).toHaveBeenCalledWith(IDS.booking);
-    });
-
-    it('logs a failed compensation without hiding the original error', async () => {
-      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
-      outerRepositories.songs.find.mockRejectedValue(new Error('read failed'));
-      gateway.releaseSlot.mockRejectedValue(new Error('release failed'));
-
-      await expect(service.changeStatus(IDS.booking, 'confirmed')).rejects.toThrow('read failed');
-      expect(error).toHaveBeenCalledTimes(1);
-      expect(error.mock.calls[0][0]).toContain('releaseSlot compensation failed');
+      expect(gateway.releaseSlot).not.toHaveBeenCalled();
+      expect(errorLog).not.toHaveBeenCalled();
     });
 
     it('does not release a slot when no reservation was made', async () => {

@@ -4,6 +4,10 @@ export type SeededRoleName = (typeof SEEDED_ROLE_NAMES)[number];
 export const APP_TIMEZONE = '+03:00';
 export const DEPOSIT_PERCENTAGE = 20;
 
+export const WORKING_HOURS_START = '09:00';
+export const WORKING_HOURS_END = '23:00';
+export const SLOT_INTERVAL_MINUTES = 15;
+
 export const BOOKING_STATUS_NAMES = [
   'pending',
   'confirmed',
