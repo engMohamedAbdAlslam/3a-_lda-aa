@@ -18,6 +18,7 @@ import { ReviewsModule } from './reviews/reviews.module.js';
 import { BandsModule } from './bands/bands.module.js';
 import { EventCustomizationModule } from './event-customization/event-customization.module.js';
 import { FavoritesModule } from './favorites/favorites.module.js';
+import { StatisticsModule } from './statistics/statistics.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -73,6 +74,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PaymentsModule,
     ReviewsModule,
     FavoritesModule,
+    StatisticsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
