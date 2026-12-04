@@ -25,6 +25,7 @@ import { PerformanceType } from './bands/entities/performance-type.entity.js';
 import { Theme } from './event-customization/entities/theme.entity.js';
 import { Style } from './event-customization/entities/style.entity.js';
 import { EventPerformance } from './event-customization/entities/event-performance.entity.js';
+import { UserFavoriteBand } from './favorites/entities/user-favorite-band.entity.js';
 
 
 export default new DataSource({
@@ -69,6 +70,7 @@ export default new DataSource({
     Theme,
     Style,
     EventPerformance,
+    UserFavoriteBand,
   ],
 
   migrations: ['dist/database/migrations/*.js'],
