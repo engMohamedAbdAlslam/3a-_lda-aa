@@ -1,13 +1,8 @@
 import type { EntityManager } from 'typeorm';
+import { BOOKING_STATUS_NAMES } from '../../common/constants/app.constants.js';
 import { BookingStatus } from '../../booking-statuses/entities/booking-status.entity.js';
 
-export const BOOKING_STATUS_SEED_NAMES = [
-  'pending',
-  'confirmed',
-  'rejected',
-  'cancelled',
-  'completed',
-] as const;
+export const BOOKING_STATUS_SEED_NAMES = BOOKING_STATUS_NAMES;
 
 export async function seedBookingStatuses(
   manager: EntityManager,

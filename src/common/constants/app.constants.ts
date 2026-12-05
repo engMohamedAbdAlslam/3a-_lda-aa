@@ -10,7 +10,9 @@ export const SLOT_INTERVAL_MINUTES = 15;
 
 export const BOOKING_STATUS = {
   pending: 'pending',
+  awaitingDeposit: 'awaiting_deposit',
   confirmed: 'confirmed',
+  expired: 'expired',
   rejected: 'rejected',
   cancelled: 'cancelled',
   completed: 'completed',
@@ -21,7 +23,9 @@ export type BookingStatusName =
 
 export const BOOKING_STATUS_NAMES = [
   BOOKING_STATUS.pending,
+  BOOKING_STATUS.awaitingDeposit,
   BOOKING_STATUS.confirmed,
+  BOOKING_STATUS.expired,
   BOOKING_STATUS.rejected,
   BOOKING_STATUS.cancelled,
   BOOKING_STATUS.completed,

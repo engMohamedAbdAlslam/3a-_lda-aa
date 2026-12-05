@@ -16,6 +16,8 @@ import { User } from '../../users/entities/user.entity.js';
 @Index('IDX_bookings_user_id_created_at', ['userId', 'createdAt'])
 @Index('IDX_bookings_band_id_event_date', ['bandId', 'eventDate'])
 @Index('IDX_bookings_status_id', ['statusId'])
+@Index('IDX_bookings_status_id_deposit_due_at', ['statusId', 'depositDueAt'])
+@Index('IDX_bookings_status_id_event_date', ['statusId', 'eventDate'])
 export class Booking {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -82,6 +84,9 @@ export class Booking {
 
   @Column({ name: 'extra_song_request', type: 'text', nullable: true })
   extraSongRequest: string | null;
+
+  @Column({ name: 'deposit_due_at', type: 'timestamptz', nullable: true })
+  depositDueAt: Date | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

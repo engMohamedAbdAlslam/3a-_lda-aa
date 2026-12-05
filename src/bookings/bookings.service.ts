@@ -640,6 +640,7 @@ export class BookingsService {
       depositAmount: asText(booking.depositAmount),
       specialRequest: booking.specialRequest ?? null,
       extraSongRequest: booking.extraSongRequest ?? null,
+      depositDueAt: booking.depositDueAt ?? null,
       createdAt: booking.createdAt,
       updatedAt: booking.updatedAt,
     };

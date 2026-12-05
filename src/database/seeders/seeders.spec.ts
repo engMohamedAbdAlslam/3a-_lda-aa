@@ -232,8 +232,8 @@ describe('seeders', () => {
 
     expect(first.map((bs) => bs.name)).toEqual(BOOKING_STATUS_SEED_NAMES);
     expect(second.map((bs) => bs.id)).toEqual(first.map((bs) => bs.id));
-    expect(state.bookingStatuses).toHaveLength(5);
-    expect(state.bookingStatusSaves).toBe(5);
+    expect(state.bookingStatuses).toHaveLength(7);
+    expect(state.bookingStatusSaves).toBe(7);
   });
 
   it('seeds new booking permissions and assigns them to admin', async () => {
