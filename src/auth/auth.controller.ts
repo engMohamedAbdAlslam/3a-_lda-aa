@@ -1,4 +1,4 @@
-import {
+﻿import {
   Body,
   Controller,
   Get,
@@ -7,6 +7,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
@@ -25,6 +26,21 @@ import {
   AuthTokenResponseDto,
   AuthUserResponseDto,
 } from './dto/auth-response.dto.js';
+
+function readPositiveInt(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
+const AUTH_THROTTLE = {
+  default: {
+    ttl: readPositiveInt('THROTTLE_AUTH_TTL_MS', 60_000),
+    limit: readPositiveInt('THROTTLE_AUTH_LIMIT', 10),
+  },
+};
+
 @ApiTags('Authentication')
 
 @Controller('auth')
@@ -40,6 +56,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @Throttle(AUTH_THROTTLE)
   @ApiOperation({ summary: 'Login user' })
   @ApiOkResponse({ type: AuthTokenResponseDto, description: 'Login successful' })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
@@ -49,6 +66,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @Throttle(AUTH_THROTTLE)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access and refresh tokens' })
   @ApiOkResponse({ type: AuthTokenResponseDto, description: 'Tokens refreshed successfully' })

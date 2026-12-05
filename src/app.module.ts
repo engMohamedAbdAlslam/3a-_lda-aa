@@ -1,11 +1,14 @@
-import { Module } from '@nestjs/common';
+﻿import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { createObserveModule } from '@nestjs/observe';
 import { PrometheusModule } from '@willsoto/nestjs-prometheus';
+import { ThrottlerModule } from '@nestjs/throttler';
 
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AppThrottlerGuard } from './common/guards/app-throttler.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { PermissionsModule } from './permissions/permissions.module.js';
@@ -22,6 +25,12 @@ import { StatisticsModule } from './statistics/statistics.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
+function readPositiveInt(value: string | undefined, fallback: number): number {
+  if (!value) return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -30,6 +39,20 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         'docker/env/env.postgres',
         '.env',
       ],
+    }),
+
+    ThrottlerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        throttlers: [
+          {
+            name: 'default',
+            ttl: readPositiveInt(configService.get<string>('THROTTLE_TTL_MS'), 60_000),
+            limit: readPositiveInt(configService.get<string>('THROTTLE_LIMIT'), 100),
+          },
+        ],
+      }),
     }),
 
     TypeOrmModule.forRootAsync({
@@ -77,6 +100,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     StatisticsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: AppThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}
