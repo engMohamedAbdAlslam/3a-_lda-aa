@@ -88,24 +88,29 @@ async function bootstrap() {
     }),
   );
 
-  const config = new DocumentBuilder()
-    .setTitle('3a Al Daa API')
-    .setDescription('Backend API Documentation')
-    .setVersion('1.0')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        name: 'Authorization',
-        in: 'header',
-      },
-    )
-    .build();
+  const swaggerEnabled =
+    parseBoolean(process.env.SWAGGER_ENABLED) ?? process.env.NODE_ENV !== 'production';
 
-  const document = SwaggerModule.createDocument(app, config);
+  if (swaggerEnabled) {
+    const config = new DocumentBuilder()
+      .setTitle('3a Al Daa API')
+      .setDescription('Backend API Documentation')
+      .setVersion('1.0')
+      .addBearerAuth(
+        {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          name: 'Authorization',
+          in: 'header',
+        },
+      )
+      .build();
 
-  SwaggerModule.setup('api/docs', app, document);
+    const document = SwaggerModule.createDocument(app, config);
+
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   await app.listen(process.env.PORT ?? 3000);
 }
