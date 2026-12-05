@@ -8,7 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import {
-  BOOKING_STATUS_NAMES,
+  BOOKING_STATUS,
   PAYMENT_STATUSES,
   PAYMENT_TYPES,
 } from '../common/constants/app.constants.js';
@@ -26,7 +26,7 @@ import { PaymentResponseDto } from './dto/payment-response.dto.js';
 import { PAYMENT_PROVIDER } from './payment.provider.js';
 import type { PaymentProvider } from './payment.provider.js';
 
-const CONFIRMED_STATUS_NAME = BOOKING_STATUS_NAMES[1];
+const CONFIRMED_STATUS_NAME = BOOKING_STATUS.confirmed;
 const DEPOSIT_PAYMENT_TYPE = PAYMENT_TYPES[0];
 const PENDING_PAYMENT_STATUS = PAYMENT_STATUSES[0];
 const PAID_PAYMENT_STATUS = PAYMENT_STATUSES[1];

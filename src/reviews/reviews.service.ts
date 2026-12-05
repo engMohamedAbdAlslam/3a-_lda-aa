@@ -7,6 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Band } from '../bands/entities/band.entity.js';
 import { Booking } from '../bookings/entities/booking.entity.js';
+import { BOOKING_STATUS } from '../common/constants/app.constants.js';
 import { PaginatedResult } from '../common/pagination/paginated-result.type.js';
 import { CreateReviewDto } from './dto/create-review.dto.js';
 import { ReviewListQueryDto } from './dto/review-list-query.dto.js';
@@ -17,7 +18,7 @@ import {
 import { ReviewSummaryResponseDto } from './dto/review-summary-response.dto.js';
 import { Review } from './entities/review.entity.js';
 
-const COMPLETED_STATUS_NAME = 'completed';
+const COMPLETED_STATUS_NAME = BOOKING_STATUS.completed;
 const BOOKING_REVIEW_UNIQUE_CONSTRAINT = 'UQ_reviews_booking_id';
 const REVIEW_ALREADY_EXISTS_MESSAGE = 'Booking already has a review';
 const POSTGRES_UNIQUE_VIOLATION = '23505';

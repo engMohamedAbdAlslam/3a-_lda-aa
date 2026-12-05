@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import {
-  BOOKING_STATUS_NAMES,
+  BOOKING_STATUS,
   PAYMENT_STATUSES,
   PAYMENT_TYPES,
 } from '../common/constants/app.constants.js';
@@ -28,7 +28,7 @@ const IDS = {
   booking: '66666666-6666-4666-8666-666666666666',
 };
 
-const CONFIRMED = BOOKING_STATUS_NAMES[1];
+const CONFIRMED = BOOKING_STATUS.confirmed;
 const DEPOSIT = PAYMENT_TYPES[0];
 const FULL = PAYMENT_TYPES[1];
 const PAID = PAYMENT_STATUSES[1];
@@ -209,7 +209,7 @@ describe('PaymentsService', () => {
     });
 
     it('throws 409 for a pending booking and names the current status', async () => {
-      currentStatusName = BOOKING_STATUS_NAMES[0];
+      currentStatusName = BOOKING_STATUS.pending;
 
       await expect(
         service.create(IDS.owner, IDS.booking, { paymentType: DEPOSIT }),
@@ -217,7 +217,7 @@ describe('PaymentsService', () => {
     });
 
     it('throws 409 for a rejected booking', async () => {
-      currentStatusName = BOOKING_STATUS_NAMES[2];
+      currentStatusName = BOOKING_STATUS.rejected;
 
       await expect(
         service.create(IDS.owner, IDS.booking, { paymentType: DEPOSIT }),
@@ -225,7 +225,7 @@ describe('PaymentsService', () => {
     });
 
     it('throws 409 for a cancelled booking', async () => {
-      currentStatusName = BOOKING_STATUS_NAMES[3];
+      currentStatusName = BOOKING_STATUS.cancelled;
 
       await expect(
         service.create(IDS.owner, IDS.booking, { paymentType: DEPOSIT }),
@@ -233,7 +233,7 @@ describe('PaymentsService', () => {
     });
 
     it('throws 409 for a completed booking', async () => {
-      currentStatusName = BOOKING_STATUS_NAMES[4];
+      currentStatusName = BOOKING_STATUS.completed;
 
       await expect(
         service.create(IDS.owner, IDS.booking, { paymentType: DEPOSIT }),

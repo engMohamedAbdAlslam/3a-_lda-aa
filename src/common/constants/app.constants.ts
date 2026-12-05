@@ -8,12 +8,23 @@ export const WORKING_HOURS_START = '09:00';
 export const WORKING_HOURS_END = '23:00';
 export const SLOT_INTERVAL_MINUTES = 15;
 
+export const BOOKING_STATUS = {
+  pending: 'pending',
+  confirmed: 'confirmed',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+  completed: 'completed',
+} as const;
+
+export type BookingStatusName =
+  (typeof BOOKING_STATUS)[keyof typeof BOOKING_STATUS];
+
 export const BOOKING_STATUS_NAMES = [
-  'pending',
-  'confirmed',
-  'rejected',
-  'cancelled',
-  'completed',
+  BOOKING_STATUS.pending,
+  BOOKING_STATUS.confirmed,
+  BOOKING_STATUS.rejected,
+  BOOKING_STATUS.cancelled,
+  BOOKING_STATUS.completed,
 ] as const;
 
 export const EVENT_TYPE_SEED_NAMES = [

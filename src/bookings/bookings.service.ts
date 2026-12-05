@@ -9,7 +9,10 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, DataSource, MoreThanOrEqual, LessThanOrEqual, Repository } from 'typeorm';
-import { BOOKING_STATUS_NAMES } from '../common/constants/app.constants.js';
+import {
+  BOOKING_STATUS,
+  BOOKING_STATUS_NAMES,
+} from '../common/constants/app.constants.js';
 import { PaginatedResult } from '../common/pagination/paginated-result.type.js';
 import { BANDS_GATEWAY } from '../integrations/bands/bands.gateway.js';
 import type { BandsGateway } from '../integrations/bands/bands.gateway.js';
@@ -40,7 +43,7 @@ import {
   priceToCents,
 } from './booking.utils.js';
 
-const PENDING_STATUS_NAME = BOOKING_STATUS_NAMES[0];
+const PENDING_STATUS_NAME = BOOKING_STATUS.pending;
 
 interface ResolvedAddon {
   addonId: string;
