@@ -32,6 +32,12 @@ function readPositiveInt(value: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
 }
 
+function readNonNegativeInt(value: string | undefined, fallback: number): number {
+  if (!value) return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : fallback;
+}
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -60,6 +66,24 @@ function readPositiveInt(value: string | undefined, fallback: number): number {
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
+        const poolMax = readPositiveInt(configService.get<string>('DB_POOL_MAX'), 20);
+        const idleTimeoutMillis = readNonNegativeInt(
+          configService.get<string>('DB_POOL_IDLE_TIMEOUT_MS'),
+          30_000,
+        );
+        const connectionTimeoutMillis = readNonNegativeInt(
+          configService.get<string>('DB_POOL_CONNECTION_TIMEOUT_MS'),
+          5_000,
+        );
+        const statementTimeoutMs = readNonNegativeInt(
+          configService.get<string>('DB_STATEMENT_TIMEOUT_MS'),
+          10_000,
+        );
+        const maxQueryExecutionTime = readNonNegativeInt(
+          configService.get<string>('DB_SLOW_QUERY_MS'),
+          1_000,
+        );
+
         return {
           type: 'postgres',
           host: configService.getOrThrow<string>('DB_HOST'),
@@ -68,10 +92,18 @@ function readPositiveInt(value: string | undefined, fallback: number): number {
           password: configService.getOrThrow<string>('DB_PASSWORD'),
           database: configService.getOrThrow<string>('DB_NAME'),
           autoLoadEntities: true,
+          maxQueryExecutionTime,
+          extra: {
+            max: poolMax,
+            idleTimeoutMillis,
+            connectionTimeoutMillis,
+            // App connections only (not migrations/data-source.ts).
+            statement_timeout: statementTimeoutMs,
+          },
           logging:
             configService.get<string>('DB_LOGGING') === 'true'
-              ? ['query']
-              : false,
+              ? ['query', 'error', 'warn']
+              : ['error', 'warn'],
           synchronize:
             configService.get<string>('DB_SYNCHRONIZE') === 'true',
         };
