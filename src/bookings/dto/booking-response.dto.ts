@@ -97,6 +97,15 @@ export class BookingResponseDto {
   @ApiProperty({ nullable: true, example: 'Traditional song request' })
   extraSongRequest: string | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: '2026-12-21T10:00:00.000Z',
+    description: 'Deposit deadline for a booking awaiting its deposit.',
+  })
+  depositDueAt: Date | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt: Date;
 

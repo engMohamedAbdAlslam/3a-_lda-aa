@@ -2,9 +2,12 @@ import { BadRequestException } from '@nestjs/common';
 import {
   APP_TIMEZONE,
   BOOKING_TRANSITIONS,
+  DEPOSIT_CUTOFF_BEFORE_EVENT_HOURS,
   DEPOSIT_PERCENTAGE,
+  DEPOSIT_WINDOW_HOURS,
   SEEDED_ROLE_NAMES,
 } from '../common/constants/app.constants.js';
+import type { BookingStatusName } from '../common/constants/app.constants.js';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
@@ -82,6 +85,35 @@ export function computeBookingTimes(
   };
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+const DEPOSIT_EVENT_GUARD_MS = 1_000;
+
+/**
+ * Computes the deposit deadline for a booking approved at `now`.
+ *
+ * - Returns null when the event started or starts within one second, meaning
+ *   approval must be rejected.
+ * - Otherwise the deadline is min(now + 24h, event start - 1h), except inside
+ *   the last hour, where it is the last instant before the event.
+ */
+export function computeDepositDueAt(startsAt: Date, now: Date): Date | null {
+  const lastInstantBeforeEvent = startsAt.getTime() - DEPOSIT_EVENT_GUARD_MS;
+
+  if (lastInstantBeforeEvent <= now.getTime()) {
+    return null;
+  }
+
+  const cutoff = startsAt.getTime() - DEPOSIT_CUTOFF_BEFORE_EVENT_HOURS * HOUR_MS;
+
+  if (cutoff > now.getTime()) {
+    return new Date(
+      Math.min(now.getTime() + DEPOSIT_WINDOW_HOURS * HOUR_MS, cutoff),
+    );
+  }
+
+  return new Date(lastInstantBeforeEvent);
+}
+
 export function priceToCents(price: number): number {
   if (typeof price !== 'number' || !Number.isFinite(price)) {
     throw new BadRequestException('Invalid price returned by the bands gateway');
@@ -120,7 +152,11 @@ export function parseDecimalToCents(value: string): number {
 }
 
 export function isBookingTransitionAllowed(from: string, to: string): boolean {
-  return BOOKING_TRANSITIONS[from]?.includes(to) ?? false;
+  return (
+    BOOKING_TRANSITIONS[from as keyof typeof BOOKING_TRANSITIONS]?.includes(
+      to as BookingStatusName,
+    ) ?? false
+  );
 }
 
 export function isAdmin(user: { role: string }): boolean {

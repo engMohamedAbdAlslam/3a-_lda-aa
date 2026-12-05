@@ -93,6 +93,7 @@ function bookingFixture(overrides: Partial<Booking> = {}): Booking {
     depositAmount: '280.00' as unknown as number,
     specialRequest: null,
     extraSongRequest: null,
+    depositDueAt: null,
     createdAt: new Date('2030-01-01T10:00:00.000Z'),
     updatedAt: new Date('2030-01-01T10:00:00.000Z'),
     ...overrides,
@@ -124,6 +125,7 @@ describe('BookingsService', () => {
   const readOrder: string[] = [];
   let currentStatusName = 'pending';
   const manager = {
+    query: vi.fn(),
     getRepository: vi.fn((entity: unknown) => {
       if (entity === Booking) return managerRepositories.bookings;
       if (entity === BookingSong) return managerRepositories.songs;
@@ -230,6 +232,9 @@ describe('BookingsService', () => {
       return { id: IDS.status, name: currentStatusName } as BookingStatus;
     });
     managerRepositories.payments.find.mockResolvedValue([]);
+    manager.query.mockResolvedValue([
+      { now: new Date('2030-06-14T10:00:00.000Z') },
+    ]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -732,14 +737,16 @@ describe('BookingsService', () => {
   });
 
   describe('step 13 - admin status changes', () => {
-    it('allows pending to confirmed and reserves the slot after the availability check', async () => {
-      const result = await service.changeStatus(IDS.booking, 'confirmed');
+    it('allows pending to awaiting_deposit and reserves the slot after the availability check', async () => {
+      const result = await service.changeStatus(IDS.booking, 'awaiting_deposit');
 
-      expect(result.status).toBe('confirmed');
+      expect(result.status).toBe('awaiting_deposit');
+      expect(result.depositDueAt).toEqual(new Date('2030-06-15T10:00:00.000Z'));
       expect(managerRepositories.bookings.findOne.mock.calls[0][0]).toEqual({
         where: { id: IDS.booking },
         lock: { mode: 'pessimistic_write' },
       });
+      expect(manager.query).toHaveBeenCalledWith('SELECT now() AS now');
       expect(readOrder).toEqual(['lock', 'currentStatus', 'targetStatus']);
       const startsAt = new Date('2030-06-15T15:00:00.000Z');
       const endsAt = new Date('2030-06-15T18:00:00.000Z');
@@ -752,6 +759,24 @@ describe('BookingsService', () => {
         manager,
       );
       expect(gatewayOrder).toEqual(['available', 'reserve']);
+    });
+
+    it('computes the deposit deadline from the database clock', async () => {
+      manager.query.mockResolvedValue([
+        { now: new Date('2030-06-15T05:00:00.000Z') },
+      ]);
+
+      const result = await service.changeStatus(IDS.booking, 'awaiting_deposit');
+
+      expect(result.depositDueAt).toEqual(new Date('2030-06-15T14:00:00.000Z'));
+    });
+
+    it('rejects pending to confirmed because only a paid deposit confirms', async () => {
+      await expect(service.changeStatus(IDS.booking, 'confirmed')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(managerRepositories.bookings.save).not.toHaveBeenCalled();
+      expect(gateway.reserveSlot).not.toHaveBeenCalled();
     });
 
     it('allows pending to rejected without touching the band', async () => {
@@ -770,23 +795,35 @@ describe('BookingsService', () => {
       expect(managerRepositories.bookings.save).not.toHaveBeenCalled();
     });
 
-    it('rejects an unquoted custom booking on confirmation', async () => {
+    it('rejects an unquoted custom booking on approval', async () => {
       lockBooking(
         bookingFixture({ bookingType: 'custom', totalPrice: '0.00' as unknown as number }),
       );
 
-      await expect(service.changeStatus(IDS.booking, 'confirmed')).rejects.toBeInstanceOf(
+      await expect(service.changeStatus(IDS.booking, 'awaiting_deposit')).rejects.toBeInstanceOf(
         ConflictException,
       );
       expect(gateway.isBandAvailable).not.toHaveBeenCalled();
     });
 
-    it('rejects confirmation when the band is unavailable', async () => {
+    it('rejects approval when the band is unavailable', async () => {
       gateway.isBandAvailable.mockResolvedValue(false);
 
-      await expect(service.changeStatus(IDS.booking, 'confirmed')).rejects.toBeInstanceOf(
+      await expect(service.changeStatus(IDS.booking, 'awaiting_deposit')).rejects.toBeInstanceOf(
         ConflictException,
       );
+      expect(gateway.reserveSlot).not.toHaveBeenCalled();
+    });
+
+    it('rejects approval when the event has started or is too close', async () => {
+      manager.query.mockResolvedValue([
+        { now: new Date('2030-06-15T15:00:00.000Z') },
+      ]);
+
+      await expect(service.changeStatus(IDS.booking, 'awaiting_deposit')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(gateway.isBandAvailable).not.toHaveBeenCalled();
       expect(gateway.reserveSlot).not.toHaveBeenCalled();
     });
 
@@ -813,14 +850,14 @@ describe('BookingsService', () => {
       expect(managerRepositories.bookings.save).not.toHaveBeenCalled();
     });
 
-    it('rejects every transition out of rejected cancelled or completed', async () => {
-      for (const from of ['rejected', 'cancelled', 'completed']) {
+    it('rejects every transition out of a terminal status', async () => {
+      for (const from of ['rejected', 'cancelled', 'completed', 'expired']) {
         currentStatusName = from;
         readOrder.length = 0;
 
-        await expect(service.changeStatus(IDS.booking, 'confirmed')).rejects.toBeInstanceOf(
-          ConflictException,
-        );
+        await expect(
+          service.changeStatus(IDS.booking, 'awaiting_deposit'),
+        ).rejects.toBeInstanceOf(ConflictException);
         expect(readOrder).toEqual(['lock', 'currentStatus']);
       }
       expect(managerRepositories.bookings.save).not.toHaveBeenCalled();
@@ -836,12 +873,18 @@ describe('BookingsService', () => {
       const errorLog = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
       outerRepositories.songs.find.mockRejectedValue(new Error('read failed'));
 
-      await expect(service.changeStatus(IDS.booking, 'confirmed')).rejects.toThrow('read failed');
+      await expect(service.changeStatus(IDS.booking, 'awaiting_deposit')).rejects.toThrow(
+        'read failed',
+      );
 
       expect(dataSource.transaction).toHaveBeenCalledTimes(1);
       expect(managerRepositories.bookings.save).toHaveBeenCalledTimes(1);
       expect(managerRepositories.bookings.save).toHaveBeenCalledWith(
-        expect.objectContaining({ id: IDS.booking, statusId: 'status-confirmed' }),
+        expect.objectContaining({
+          id: IDS.booking,
+          statusId: 'status-awaiting_deposit',
+          depositDueAt: new Date('2030-06-15T10:00:00.000Z'),
+        }),
       );
       expect(gateway.reserveSlot).toHaveBeenCalledTimes(1);
       expect(gateway.releaseSlot).not.toHaveBeenCalled();
@@ -851,7 +894,7 @@ describe('BookingsService', () => {
     it('does not release a slot when no reservation was made', async () => {
       currentStatusName = 'rejected';
 
-      await expect(service.changeStatus(IDS.booking, 'confirmed')).rejects.toBeInstanceOf(
+      await expect(service.changeStatus(IDS.booking, 'awaiting_deposit')).rejects.toBeInstanceOf(
         ConflictException,
       );
       expect(gateway.releaseSlot).not.toHaveBeenCalled();
@@ -860,7 +903,7 @@ describe('BookingsService', () => {
     it('rejects a missing booking', async () => {
       lockBooking(null);
 
-      await expect(service.changeStatus(IDS.booking, 'confirmed')).rejects.toBeInstanceOf(
+      await expect(service.changeStatus(IDS.booking, 'awaiting_deposit')).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });
@@ -905,6 +948,25 @@ describe('BookingsService', () => {
       expect(result.status).toBe('cancelled');
       expect(gateway.releaseSlot).toHaveBeenCalledWith(IDS.booking, manager);
       expect(gateway.reserveSlot).not.toHaveBeenCalled();
+    });
+
+    it('releases the hold when cancelling an awaiting_deposit booking', async () => {
+      currentStatusName = 'awaiting_deposit';
+
+      const result = await service.changeStatus(IDS.booking, 'cancelled', IDS.user, 'user');
+
+      expect(result.status).toBe('cancelled');
+      expect(gateway.releaseSlot).toHaveBeenCalledWith(IDS.booking, manager);
+      expect(gateway.reserveSlot).not.toHaveBeenCalled();
+    });
+
+    it('releases the hold when an admin rejects an awaiting_deposit booking', async () => {
+      currentStatusName = 'awaiting_deposit';
+
+      const result = await service.changeStatus(IDS.booking, 'rejected');
+
+      expect(result.status).toBe('rejected');
+      expect(gateway.releaseSlot).toHaveBeenCalledWith(IDS.booking, manager);
     });
 
     it('warns about paid payments without creating a refund', async () => {

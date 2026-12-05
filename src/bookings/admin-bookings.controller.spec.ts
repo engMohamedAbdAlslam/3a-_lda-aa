@@ -47,13 +47,13 @@ describe('AdminBookingsController', () => {
   });
 
   it('updates a status through the service with the target from the body', async () => {
-    const result = { id: 'booking-1', status: 'confirmed' };
+    const result = { id: 'booking-1', status: 'awaiting_deposit' };
     service.changeStatus.mockResolvedValue(result);
 
     await expect(
-      controller.updateStatus('booking-1', { status: 'confirmed' }),
+      controller.updateStatus('booking-1', { status: 'awaiting_deposit' }),
     ).resolves.toBe(result);
-    expect(service.changeStatus).toHaveBeenCalledWith('booking-1', 'confirmed');
+    expect(service.changeStatus).toHaveBeenCalledWith('booking-1', 'awaiting_deposit');
   });
 
   it('requires bookings.update on PATCH /admin/bookings/:id/status', () => {
@@ -80,20 +80,22 @@ describe('AdminBookingsController', () => {
     expect((controller as unknown as { findOne?: unknown }).findOne).toBeUndefined();
   });
 
-  it('accepts only confirmed rejected and completed in the status body', async () => {
+  it('accepts only awaiting_deposit rejected and completed in the status body', async () => {
     const pipe = new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
     });
-    for (const status of ['confirmed', 'rejected', 'completed']) {
+    for (const status of ['awaiting_deposit', 'rejected', 'completed']) {
       await expect(
         pipe.transform({ status }, { type: 'body', metatype: UpdateBookingStatusDto }),
       ).resolves.toEqual({ status });
     }
-    await expect(
-      pipe.transform({ status: 'cancelled' }, { type: 'body', metatype: UpdateBookingStatusDto }),
-    ).rejects.toThrow();
+    for (const status of ['confirmed', 'cancelled', 'expired']) {
+      await expect(
+        pipe.transform({ status }, { type: 'body', metatype: UpdateBookingStatusDto }),
+      ).rejects.toThrow();
+    }
   });
 
   it('rejects invalid quote amounts in the body', async () => {

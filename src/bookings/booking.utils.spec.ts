@@ -1,9 +1,11 @@
 import {
+  BOOKING_STATUS_NAMES,
   DEPOSIT_PERCENTAGE,
   SEEDED_ROLE_NAMES,
 } from '../common/constants/app.constants.js';
 import {
   computeBookingTimes,
+  computeDepositDueAt,
   decimalStringFromCents,
   depositCentsFromTotal,
   isAdmin,
@@ -44,6 +46,67 @@ describe('booking utils', () => {
     });
   });
 
+  describe('computeDepositDueAt', () => {
+    const NOW = new Date('2030-06-01T00:00:00.000Z');
+    const HOUR_MS = 60 * 60 * 1000;
+    const SECOND_MS = 1_000;
+
+    function dueWhenEventStartsIn(milliseconds: number): Date | null {
+      return computeDepositDueAt(new Date(NOW.getTime() + milliseconds), NOW);
+    }
+
+    it('returns 24 hours for an event in 2 days', () => {
+      expect(dueWhenEventStartsIn(48 * HOUR_MS)).toEqual(
+        new Date(NOW.getTime() + 24 * HOUR_MS),
+      );
+    });
+
+    it('returns 9 hours for an event in 10 hours', () => {
+      expect(dueWhenEventStartsIn(10 * HOUR_MS)).toEqual(
+        new Date(NOW.getTime() + 9 * HOUR_MS),
+      );
+    });
+
+    it('returns 30 minutes for an event in 90 minutes', () => {
+      expect(dueWhenEventStartsIn(90 * 60_000)).toEqual(
+        new Date(NOW.getTime() + 30 * 60_000),
+      );
+    });
+
+    it('returns the last instant before the event for an event in 30 minutes', () => {
+      expect(dueWhenEventStartsIn(30 * 60_000)).toEqual(
+        new Date(NOW.getTime() + 30 * 60_000 - SECOND_MS),
+      );
+    });
+
+    it('returns the last instant before the event when exactly one hour remains', () => {
+      expect(dueWhenEventStartsIn(HOUR_MS)).toEqual(
+        new Date(NOW.getTime() + HOUR_MS - SECOND_MS),
+      );
+    });
+
+    it('returns the cutoff when just over one hour remains', () => {
+      expect(dueWhenEventStartsIn(HOUR_MS + 1)).toEqual(
+        new Date(NOW.getTime() + 1),
+      );
+    });
+
+    it('returns null for a started event', () => {
+      expect(dueWhenEventStartsIn(-HOUR_MS)).toBeNull();
+    });
+
+    it('returns null when the event starts within one second', () => {
+      expect(dueWhenEventStartsIn(SECOND_MS)).toBeNull();
+      expect(dueWhenEventStartsIn(500)).toBeNull();
+    });
+
+    it('returns the last instant before the event just outside the guard', () => {
+      expect(dueWhenEventStartsIn(SECOND_MS + 1)).toEqual(
+        new Date(NOW.getTime() + 1),
+      );
+    });
+  });
+
   describe('isValidCalendarDate', () => {
     it('accepts real dates and rejects impossible ones', () => {
       expect(isValidCalendarDate('2028-02-29')).toBe(true);
@@ -70,21 +133,35 @@ describe('booking utils', () => {
   });
 
   describe('isBookingTransitionAllowed', () => {
-    it('allows exactly the five configured transitions', () => {
-      expect(isBookingTransitionAllowed('pending', 'confirmed')).toBe(true);
-      expect(isBookingTransitionAllowed('pending', 'rejected')).toBe(true);
-      expect(isBookingTransitionAllowed('pending', 'cancelled')).toBe(true);
-      expect(isBookingTransitionAllowed('confirmed', 'completed')).toBe(true);
-      expect(isBookingTransitionAllowed('confirmed', 'cancelled')).toBe(true);
+    const expectedTransitions: Record<string, readonly string[]> = {
+      pending: ['awaiting_deposit', 'rejected', 'cancelled', 'expired'],
+      awaiting_deposit: ['confirmed', 'expired', 'rejected', 'cancelled'],
+      confirmed: ['completed', 'cancelled'],
+      rejected: [],
+      cancelled: [],
+      completed: [],
+      expired: [],
+    };
+
+    it('allows exactly the configured transitions', () => {
+      for (const [from, targets] of Object.entries(expectedTransitions)) {
+        for (const to of BOOKING_STATUS_NAMES) {
+          expect(isBookingTransitionAllowed(from, to)).toBe(targets.includes(to));
+        }
+      }
     });
 
-    it('rejects every other transition including cancelled as an admin update', () => {
-      expect(isBookingTransitionAllowed('pending', 'pending')).toBe(false);
-      expect(isBookingTransitionAllowed('pending', 'completed')).toBe(false);
-      expect(isBookingTransitionAllowed('confirmed', 'confirmed')).toBe(false);
-      expect(isBookingTransitionAllowed('confirmed', 'rejected')).toBe(false);
-      for (const from of ['rejected', 'cancelled', 'completed']) {
-        for (const to of ['pending', 'confirmed', 'rejected', 'cancelled', 'completed']) {
+    it('does not allow pending to confirmed without a paid deposit', () => {
+      expect(isBookingTransitionAllowed('pending', 'confirmed')).toBe(false);
+    });
+
+    it('does not allow awaiting_deposit to skip back to pending', () => {
+      expect(isBookingTransitionAllowed('awaiting_deposit', 'pending')).toBe(false);
+    });
+
+    it('does not allow any transition out of a terminal status', () => {
+      for (const from of ['rejected', 'cancelled', 'completed', 'expired']) {
+        for (const to of BOOKING_STATUS_NAMES) {
           expect(isBookingTransitionAllowed(from, to)).toBe(false);
         }
       }

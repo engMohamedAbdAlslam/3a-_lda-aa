@@ -5,8 +5,8 @@ import { ADMIN_BOOKING_STATUS_UPDATES } from '../../common/constants/app.constan
 export class UpdateBookingStatusDto {
   @ApiProperty({
     enum: ADMIN_BOOKING_STATUS_UPDATES,
-    example: 'confirmed',
+    example: 'awaiting_deposit',
   })
   @IsIn(ADMIN_BOOKING_STATUS_UPDATES)
-  status: 'confirmed' | 'rejected' | 'completed';
+  status: 'awaiting_deposit' | 'rejected' | 'completed';
 }
