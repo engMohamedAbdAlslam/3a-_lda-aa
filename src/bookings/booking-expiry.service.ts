@@ -4,11 +4,9 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { BookingStatus } from '../booking-statuses/entities/booking-status.entity.js';
 import {
-  APP_TIMEZONE,
+  APP_TIMEZONE_OFFSET_HOURS,
   BOOKING_STATUS,
 } from '../common/constants/app.constants.js';
-import { Availability } from '../integrations/bands/availability.entity.js';
-import { Booking } from './entities/booking.entity.js';
 
 const EXPIRY_LOCK_KEY = 'bookings:expire-overdue';
 const EXPIRY_BATCH_SIZE = 500;
@@ -127,7 +125,7 @@ export class BookingExpiryService {
     let total = 0;
 
     for (;;) {
-      const rows = await manager.query<ExpiredRow[]>(
+      const [rows] = await manager.query<[ExpiredRow[], number]>(
         `UPDATE bookings
          SET status_id = $1, updated_at = now()
          WHERE id IN (
@@ -148,9 +146,10 @@ export class BookingExpiryService {
         break;
       }
 
-      await manager.getRepository(Availability).delete({
-        bookingId: In(rows.map((row) => row.id)),
-      });
+      await manager.query(
+        'DELETE FROM availability WHERE booking_id = ANY($1::uuid[])',
+        [rows.map((row) => row.id)],
+      );
 
       total += rows.length;
 
@@ -170,20 +169,21 @@ export class BookingExpiryService {
     let total = 0;
 
     for (;;) {
-      const rows = await manager.query<ExpiredRow[]>(
+      const [rows] = await manager.query<[ExpiredRow[], number]>(
         `UPDATE bookings
          SET status_id = $1, updated_at = now()
          WHERE id IN (
            SELECT id
            FROM bookings
            WHERE status_id = $2
-             AND (event_date + start_time) AT TIME ZONE $3 <= now()
+             AND ((event_date + start_time) AT TIME ZONE 'UTC')
+               - make_interval(hours => $3) <= now()
            ORDER BY event_date, start_time
            LIMIT $4
            FOR UPDATE SKIP LOCKED
          )
          RETURNING id`,
-        [expiredId, pendingId, APP_TIMEZONE, EXPIRY_BATCH_SIZE],
+        [expiredId, pendingId, APP_TIMEZONE_OFFSET_HOURS, EXPIRY_BATCH_SIZE],
       );
 
       if (rows.length === 0) {

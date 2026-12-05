@@ -2,6 +2,13 @@ export const SEEDED_ROLE_NAMES = ['admin', 'user'] as const;
 export type SeededRoleName = (typeof SEEDED_ROLE_NAMES)[number];
 
 export const APP_TIMEZONE = '+03:00';
+
+/**
+ * Whole-hour offset of APP_TIMEZONE, used by SQL that shifts local wall time
+ * to UTC. PostgreSQL reads a numeric zone like '+03:00' with the opposite
+ * POSIX sign, so the expiry queries subtract this offset explicitly.
+ */
+export const APP_TIMEZONE_OFFSET_HOURS = Number(APP_TIMEZONE.slice(0, 3));
 export const DEPOSIT_PERCENTAGE = 20;
 
 /** Hours a booking stays in awaiting_deposit before the hold expires. */

@@ -14,7 +14,9 @@ import {
 } from '../src/bookings/booking.utils.js';
 import type { BookingResponseDto } from '../src/bookings/dto/booking-response.dto.js';
 import { Booking } from '../src/bookings/entities/booking.entity.js';
+import { BookingExpiryService } from '../src/bookings/booking-expiry.service.js';
 import { BookingsService } from '../src/bookings/bookings.service.js';
+import { APP_TIMEZONE_OFFSET_HOURS } from '../src/common/constants/app.constants.js';
 import { EventType } from '../src/event-types/entities/event-type.entity.js';
 import { BANDS_GATEWAY } from '../src/integrations/bands/bands.gateway.js';
 import type { BandsGateway } from '../src/integrations/bands/bands.gateway.js';
@@ -49,6 +51,7 @@ describe.sequential(
     let dataSource: DataSource;
     let bookingsService: BookingsService;
     let paymentsService: PaymentsService;
+    let expiryService: BookingExpiryService;
     let gateway: BandsGateway;
 
     let testUserId: string;
@@ -65,6 +68,8 @@ describe.sequential(
     let adjacentBooking: BookingResponseDto;
     let paymentBooking: BookingResponseDto;
     let pendingPaymentBooking: BookingResponseDto;
+    let expiryBooking: BookingResponseDto;
+    let stalePendingBooking: BookingResponseDto;
 
     const chargeMock = vi.fn();
     const paymentProvider = { charge: chargeMock };
@@ -171,6 +176,7 @@ describe.sequential(
       dataSource = app.get(DataSource);
       bookingsService = app.get(BookingsService);
       paymentsService = app.get(PaymentsService);
+      expiryService = app.get(BookingExpiryService);
       gateway = app.get<BandsGateway>(BANDS_GATEWAY);
 
       if (process.env.M3_ALLOW_DB_WRITES !== 'true') {
@@ -377,14 +383,16 @@ describe.sequential(
     );
 
     it(
-      'confirms the first booking and creates an availability row linked to its id',
+      'approves the first booking into awaiting_deposit and creates an availability hold linked to its id',
       async () => {
-        const confirmed = await bookingsService.changeStatus(
+        const approved = await bookingsService.changeStatus(
           firstBooking.id,
-          'confirmed',
+          'awaiting_deposit',
         );
 
-        expect(confirmed.status).toBe('confirmed');
+        expect(approved.status).toBe('awaiting_deposit');
+        expect(approved.depositDueAt).toBeInstanceOf(Date);
+        expect(approved.depositDueAt!.getTime()).toBeGreaterThan(Date.now());
 
         const row = await findAvailability(firstBooking.id);
 
@@ -400,9 +408,10 @@ describe.sequential(
         expect(row.startsAt.getTime()).toBe(times.startsAt.getTime());
         expect(row.endsAt.getTime()).toBe(times.endsAt.getTime());
 
-        console.log('[M3] availability created', {
+        console.log('[M3] availability hold created', {
           bookingId: firstBooking.id,
           availabilityId: row.id,
+          depositDueAt: approved.depositDueAt!.toISOString(),
           startsAt: row.startsAt.toISOString(),
           endsAt: row.endsAt.toISOString(),
         });
@@ -411,10 +420,10 @@ describe.sequential(
     );
 
     it(
-      'rejects the overlapping confirmation with ConflictException and rolls its status back to pending',
+      'rejects the overlapping approval with ConflictException and rolls its status back to pending',
       async () => {
         await expect(
-          bookingsService.changeStatus(overlappingBooking.id, 'confirmed'),
+          bookingsService.changeStatus(overlappingBooking.id, 'awaiting_deposit'),
         ).rejects.toBeInstanceOf(ConflictException);
 
         const status = await readStatus(overlappingBooking.id);
@@ -422,7 +431,7 @@ describe.sequential(
         expect(status).toBe('pending');
         expect(await findAvailability(overlappingBooking.id)).toBeNull();
 
-        console.log('[M3] overlapping confirmation rejected and rolled back', {
+        console.log('[M3] overlapping approval rejected and rolled back', {
           bookingId: overlappingBooking.id,
           status,
         });
@@ -435,12 +444,12 @@ describe.sequential(
       async () => {
         adjacentBooking = await createBooking('17:00');
 
-        const confirmed = await bookingsService.changeStatus(
+        const approved = await bookingsService.changeStatus(
           adjacentBooking.id,
-          'confirmed',
+          'awaiting_deposit',
         );
 
-        expect(confirmed.status).toBe('confirmed');
+        expect(approved.status).toBe('awaiting_deposit');
 
         const firstRow = await findAvailability(firstBooking.id);
         const adjacentRow = await findAvailability(adjacentBooking.id);
@@ -494,13 +503,14 @@ describe.sequential(
     );
 
     it(
-      'records a successful deposit and leaves the confirmed booking confirmed',
+      'records a successful deposit and confirms the booking without reserving the slot again',
       async () => {
         chargeMock.mockResolvedValue({
           providerReference: 'm3-paid-ref',
           success: true,
         });
 
+        const availabilityBefore = await findAvailability(adjacentBooking.id);
         const payment = await paymentsService.create(
           testUserId,
           adjacentBooking.id,
@@ -513,7 +523,10 @@ describe.sequential(
         expect(payment.providerReference).toBe('m3-paid-ref');
         expect(await readStatus(adjacentBooking.id)).toBe('confirmed');
 
-        console.log('[M3] payment success', {
+        const availabilityAfter = await findAvailability(adjacentBooking.id);
+        expect(availabilityAfter?.id).toBe(availabilityBefore?.id);
+
+        console.log('[M3] deposit confirmed booking', {
           bookingId: adjacentBooking.id,
           paymentStatus: payment.status,
           amount: payment.amount,
@@ -524,18 +537,68 @@ describe.sequential(
     );
 
     it(
-      'records a failed payment without changing the confirmed booking status',
+      'rejects a second deposit after the first one succeeded',
+      async () => {
+        const error = await paymentsService
+          .create(testUserId, adjacentBooking.id, { paymentType: 'deposit' })
+          .catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(ConflictException);
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: 'DEPOSIT_ALREADY_PAID',
+        });
+
+        console.log('[M3] duplicate deposit rejected', {
+          bookingId: adjacentBooking.id,
+          bookingStatus: await readStatus(adjacentBooking.id),
+        });
+      },
+      TEST_TIMEOUT,
+    );
+
+    it(
+      'charges only the remaining balance on the confirmed booking',
+      async () => {
+        chargeMock.mockResolvedValue({
+          providerReference: 'm3-balance-ref',
+          success: true,
+        });
+
+        const payment = await paymentsService.create(
+          testUserId,
+          adjacentBooking.id,
+          { paymentType: 'full' },
+        );
+
+        expect(payment.status).toBe('paid');
+        expect(payment.amount).toBe(
+          decimalStringFromCents(expectedTotalCents - expectedDepositCents),
+        );
+        expect(await readStatus(adjacentBooking.id)).toBe('confirmed');
+
+        console.log('[M3] balance payment', {
+          bookingId: adjacentBooking.id,
+          paymentStatus: payment.status,
+          amount: payment.amount,
+          bookingStatus: await readStatus(adjacentBooking.id),
+        });
+      },
+      TEST_TIMEOUT,
+    );
+
+    it(
+      'records a failed payment without changing the awaiting_deposit status',
       async () => {
         paymentBooking = await createBooking('19:00');
 
         expect(paymentBooking.status).toBe('pending');
 
-        const confirmed = await bookingsService.changeStatus(
+        const approved = await bookingsService.changeStatus(
           paymentBooking.id,
-          'confirmed',
+          'awaiting_deposit',
         );
 
-        expect(confirmed.status).toBe('confirmed');
+        expect(approved.status).toBe('awaiting_deposit');
 
         chargeMock.mockResolvedValue({
           providerReference: 'm3-failed-ref',
@@ -551,7 +614,7 @@ describe.sequential(
         expect(payment.status).toBe('failed');
         expect(payment.paidAt).toBeNull();
         expect(payment.providerReference).toBe('m3-failed-ref');
-        expect(await readStatus(paymentBooking.id)).toBe('confirmed');
+        expect(await readStatus(paymentBooking.id)).toBe('awaiting_deposit');
 
         console.log('[M3] payment failure', {
           bookingId: paymentBooking.id,
@@ -606,7 +669,7 @@ describe.sequential(
 
         expect(after).toBe(before);
         expect(pending).toBe(0);
-        expect(await readStatus(paymentBooking.id)).toBe('confirmed');
+        expect(await readStatus(paymentBooking.id)).toBe('awaiting_deposit');
 
         console.log('[M3] payment rollback', {
           bookingId: paymentBooking.id,
@@ -614,6 +677,137 @@ describe.sequential(
           paymentsAfter: after,
           pendingPayments: pending,
           bookingStatus: await readStatus(paymentBooking.id),
+        });
+      },
+      TEST_TIMEOUT,
+    );
+
+    it(
+      'expires an unpaid booking after its deadline and releases the hold',
+      async () => {
+        expiryBooking = await createBooking('13:00');
+        const approved = await bookingsService.changeStatus(
+          expiryBooking.id,
+          'awaiting_deposit',
+        );
+
+        expect(approved.status).toBe('awaiting_deposit');
+        expect(await findAvailability(expiryBooking.id)).not.toBeNull();
+
+        await dataSource.query(
+          `UPDATE bookings
+           SET deposit_due_at = now() - interval '1 minute'
+           WHERE id = $1`,
+          [expiryBooking.id],
+        );
+
+        await expiryService.expireOverdueBookings();
+
+        expect(await readStatus(expiryBooking.id)).toBe('expired');
+        expect(await findAvailability(expiryBooking.id)).toBeNull();
+
+        console.log('[M3] deposit expiry released hold', {
+          bookingId: expiryBooking.id,
+          bookingStatus: await readStatus(expiryBooking.id),
+        });
+      },
+      TEST_TIMEOUT,
+    );
+
+    it(
+      'expires a pending booking whose event already started',
+      async () => {
+        stalePendingBooking = await createBooking('09:00');
+
+        await dataSource.query(
+          `UPDATE bookings
+           SET event_date = ((now() AT TIME ZONE 'UTC'
+             - make_interval(hours => $2))::date - 1)
+           WHERE id = $1`,
+          [stalePendingBooking.id, APP_TIMEZONE_OFFSET_HOURS],
+        );
+
+        await expiryService.expireOverdueBookings();
+
+        expect(await readStatus(stalePendingBooking.id)).toBe('expired');
+        expect(await findAvailability(stalePendingBooking.id)).toBeNull();
+
+        console.log('[M3] stale pending expired', {
+          bookingId: stalePendingBooking.id,
+          bookingStatus: await readStatus(stalePendingBooking.id),
+        });
+      },
+      TEST_TIMEOUT,
+    );
+
+    it(
+      'computes the pending expiry instant exactly like computeBookingTimes',
+      async () => {
+        const cases = [
+          {
+            eventDate: '2031-12-10',
+            startTime: '15:00',
+            durationMinutes: 120,
+            now: new Date('2031-12-10T11:59:59.000Z'),
+          },
+          {
+            eventDate: '2031-12-10',
+            startTime: '15:00',
+            durationMinutes: 120,
+            now: new Date('2031-12-10T12:00:00.000Z'),
+          },
+          {
+            eventDate: '2031-12-10',
+            startTime: '23:30',
+            durationMinutes: 180,
+            now: new Date('2031-12-10T20:29:59.000Z'),
+          },
+          {
+            eventDate: '2031-12-10',
+            startTime: '23:30',
+            durationMinutes: 180,
+            now: new Date('2031-12-10T20:30:00.000Z'),
+          },
+          {
+            eventDate: '2031-12-10',
+            startTime: '00:00',
+            durationMinutes: 60,
+            now: new Date('2031-12-09T20:59:59.000Z'),
+          },
+        ];
+
+        for (const testCase of cases) {
+          const [row]: Array<{ starts_at: Date; expired: boolean }> =
+            await dataSource.query(
+              `SELECT
+                 (((($1::date + $2::time) AT TIME ZONE 'UTC')
+                   - make_interval(hours => $3))) AS starts_at,
+                 (((($1::date + $2::time) AT TIME ZONE 'UTC')
+                   - make_interval(hours => $3))) <= $4::timestamptz AS expired`,
+              [
+                testCase.eventDate,
+                testCase.startTime,
+                APP_TIMEZONE_OFFSET_HOURS,
+                testCase.now,
+              ],
+            );
+
+          const times = computeBookingTimes(
+            testCase.eventDate,
+            testCase.startTime,
+            testCase.durationMinutes,
+          );
+
+          expect(new Date(row.starts_at).getTime()).toBe(
+            times.startsAt.getTime(),
+          );
+          expect(row.expired).toBe(
+            times.startsAt.getTime() <= testCase.now.getTime(),
+          );
+        }
+
+        console.log('[M3] pending expiry SQL matches computeBookingTimes', {
+          cases: cases.length,
         });
       },
       TEST_TIMEOUT,

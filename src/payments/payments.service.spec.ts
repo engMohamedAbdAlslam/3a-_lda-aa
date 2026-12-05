@@ -108,7 +108,7 @@ describe('PaymentsService', () => {
   };
 
   const readOrder: string[] = [];
-  let currentStatusName = BOOKING_STATUS.confirmed;
+  let currentStatusName: string = BOOKING_STATUS.confirmed;
   let databaseNow = NOW;
   let savedCount = 0;
   const committed: Payment[] = [];
@@ -175,7 +175,9 @@ describe('PaymentsService', () => {
       readOrder.push('status');
       return statusFor(currentStatusName);
     });
-    managerRepositories.payments.create.mockImplementation((data: unknown) => ({ ...data }));
+    managerRepositories.payments.create.mockImplementation(
+      (data: Record<string, unknown>) => ({ ...data }),
+    );
     managerRepositories.payments.find.mockImplementation(async (options: any) => {
       readOrder.push('paidRead');
       return committed.filter(
@@ -707,7 +709,7 @@ describe('PaymentsService concurrency', () => {
           };
         }
         return {
-          create: vi.fn((data: unknown) => ({ ...data })),
+          create: vi.fn((data: Record<string, unknown>) => ({ ...data })),
           find: vi.fn(async (options: any) =>
             payments.filter(
               (payment) =>
@@ -794,8 +796,10 @@ describe('PaymentsService concurrency', () => {
     const rejected = results.find(
       (result): result is PromiseRejectedResult => result.status === 'rejected',
     );
-    expect(rejected.reason).toBeInstanceOf(ConflictException);
-    expect(rejected.reason.response.code).toBe(PAYMENT_ERROR_CODES.depositAlreadyPaid);
+    expect(rejected?.reason).toBeInstanceOf(ConflictException);
+    expect(rejected?.reason.response.code).toBe(
+      PAYMENT_ERROR_CODES.depositAlreadyPaid,
+    );
     expect(payments.filter((payment) => payment.status === PAID)).toHaveLength(1);
     expect(provider.charge).toHaveBeenCalledTimes(1);
   });

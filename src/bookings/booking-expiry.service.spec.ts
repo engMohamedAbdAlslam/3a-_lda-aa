@@ -3,10 +3,9 @@ import type { ConfigService } from '@nestjs/config';
 import type { DataSource, EntityManager } from 'typeorm';
 import { BookingStatus } from '../booking-statuses/entities/booking-status.entity.js';
 import {
-  APP_TIMEZONE,
+  APP_TIMEZONE_OFFSET_HOURS,
   BOOKING_STATUS,
 } from '../common/constants/app.constants.js';
-import { Availability } from '../integrations/bands/availability.entity.js';
 import { BookingExpiryService } from './booking-expiry.service.js';
 
 const STATUS_IDS = {
@@ -27,15 +26,11 @@ describe('BookingExpiryService', () => {
     { id: STATUS_IDS.expired, name: BOOKING_STATUS.expired },
   ];
 
-  const availabilityDelete = vi.fn();
   const manager = {
     query: vi.fn(),
     getRepository: vi.fn((entity: unknown) => {
       if (entity === BookingStatus) {
         return { find: vi.fn(async () => statuses) };
-      }
-      if (entity === Availability) {
-        return { delete: availabilityDelete };
       }
       throw new Error('Unexpected repository');
     }),
@@ -61,6 +56,12 @@ describe('BookingExpiryService', () => {
     return (vi.mocked(manager.query).mock.calls[call][1] as unknown[]) ?? [];
   }
 
+  function deleteCalls(): unknown[][] {
+    return vi
+      .mocked(manager.query)
+      .mock.calls.filter(([sql]) => String(sql).includes('DELETE FROM availability'));
+  }
+
   beforeEach(() => {
     vi.clearAllMocks();
     enabled = undefined;
@@ -69,16 +70,23 @@ describe('BookingExpiryService', () => {
     pendingBatches = [];
 
     vi.mocked(manager.query).mockImplementation(
-      async (sql: string, params?: unknown[]) => {
+      async (sql: string, params?: unknown[] | Record<string, unknown>) => {
         if (String(sql).includes('pg_try_advisory_xact_lock')) {
           return [{ locked: lockAcquired }];
         }
-        if (String(sql).includes('deposit_due_at < now()')) {
-          return (depositBatches.shift() ?? []).map((id) => ({ id }));
+        if (String(sql).includes('DELETE FROM availability')) {
+          return [];
         }
-        if (String(sql).includes('AT TIME ZONE')) {
-          expect(params?.[2]).toBe(APP_TIMEZONE);
-          return (pendingBatches.shift() ?? []).map((id) => ({ id }));
+        if (String(sql).includes('deposit_due_at < now()')) {
+          const batch = (depositBatches.shift() ?? []).map((id) => ({ id }));
+          return [batch, batch.length];
+        }
+        if (String(sql).includes('make_interval')) {
+          expect(Array.isArray(params) ? params[2] : undefined).toBe(
+            APP_TIMEZONE_OFFSET_HOURS,
+          );
+          const batch = (pendingBatches.shift() ?? []).map((id) => ({ id }));
+          return [batch, batch.length];
         }
         throw new Error(`Unexpected query: ${String(sql)}`);
       },
@@ -118,7 +126,7 @@ describe('BookingExpiryService', () => {
 
     expect(manager.query).toHaveBeenCalledTimes(1);
     expect(sqlOf(0)).toContain('pg_try_advisory_xact_lock');
-    expect(availabilityDelete).not.toHaveBeenCalled();
+    expect(deleteCalls()).toHaveLength(0);
   });
 
   it('expires overdue deposits and releases their holds in the same transaction', async () => {
@@ -134,11 +142,8 @@ describe('BookingExpiryService', () => {
       STATUS_IDS.awaiting_deposit,
       500,
     ]);
-    expect(availabilityDelete).toHaveBeenCalledTimes(1);
-    const deleteArgument = availabilityDelete.mock.calls[0][0] as {
-      bookingId: { value: string[] };
-    };
-    expect(deleteArgument.bookingId.value).toEqual(['booking-1', 'booking-2']);
+    expect(deleteCalls()).toHaveLength(1);
+    expect(deleteCalls()[0][1]).toEqual([['booking-1', 'booking-2']]);
   });
 
   it('expires stale pending bookings without releasing a hold', async () => {
@@ -146,15 +151,20 @@ describe('BookingExpiryService', () => {
 
     await service.expireOverdueBookings();
 
-    const pendingSql = sqlOf(2);
+    const pendingCall = vi
+      .mocked(manager.query)
+      .mock.calls.findIndex(([sql]) => String(sql).includes('make_interval'));
+    const pendingSql = sqlOf(pendingCall);
+
     expect(pendingSql).toContain('(event_date + start_time) AT TIME ZONE');
-    expect(paramsOf(2)).toEqual([
+    expect(pendingSql).toContain("AT TIME ZONE 'UTC'");
+    expect(paramsOf(pendingCall)).toEqual([
       STATUS_IDS.expired,
       STATUS_IDS.pending,
-      APP_TIMEZONE,
+      APP_TIMEZONE_OFFSET_HOURS,
       500,
     ]);
-    expect(availabilityDelete).not.toHaveBeenCalled();
+    expect(deleteCalls()).toHaveLength(0);
   });
 
   it('keeps batching until a short batch comes back', async () => {
@@ -165,12 +175,12 @@ describe('BookingExpiryService', () => {
 
     await service.expireOverdueBookings();
 
-    expect(availabilityDelete).toHaveBeenCalledTimes(2);
+    expect(deleteCalls()).toHaveLength(2);
     expect(paramsOf(1)).toContain(STATUS_IDS.awaiting_deposit);
     const pendingCall = vi
       .mocked(manager.query)
-      .mock.calls.findIndex(([sql]) => String(sql).includes('AT TIME ZONE'));
-    expect(pendingCall).toBe(3);
+      .mock.calls.findIndex(([sql]) => String(sql).includes('make_interval'));
+    expect(pendingCall).toBe(5);
   });
 
   it('logs and swallows failures so the cron keeps running', async () => {
@@ -197,6 +207,6 @@ describe('BookingExpiryService', () => {
       'Booking expiry run failed',
       expect.stringContaining('awaiting_deposit'),
     );
-    expect(availabilityDelete).not.toHaveBeenCalled();
+    expect(deleteCalls()).toHaveLength(0);
   });
 });
