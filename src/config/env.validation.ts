@@ -1,4 +1,4 @@
-﻿import * as Joi from 'joi';
+﻿import Joi from 'joi';
 
 const placeholderValues = new Set([
   'change_me_access_secret',
