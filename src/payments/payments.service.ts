@@ -4,6 +4,7 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  RequestTimeoutException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -26,11 +27,53 @@ import { PaymentResponseDto } from './dto/payment-response.dto.js';
 import { PAYMENT_PROVIDER } from './payment.provider.js';
 import type { PaymentProvider } from './payment.provider.js';
 
-const CONFIRMED_STATUS_NAME = BOOKING_STATUS.confirmed;
 const DEPOSIT_PAYMENT_TYPE = PAYMENT_TYPES[0];
 const PENDING_PAYMENT_STATUS = PAYMENT_STATUSES[0];
 const PAID_PAYMENT_STATUS = PAYMENT_STATUSES[1];
 const FAILED_PAYMENT_STATUS = PAYMENT_STATUSES[2];
+
+export const PAYMENT_PROVIDER_TIMEOUT_MS = 10_000;
+
+export const PAYMENT_ERROR_CODES = {
+  notAllowed: 'PAYMENT_NOT_ALLOWED',
+  providerTimeout: 'PAYMENT_PROVIDER_TIMEOUT',
+  depositWindowExpired: 'DEPOSIT_WINDOW_EXPIRED',
+  depositAlreadyPaid: 'DEPOSIT_ALREADY_PAID',
+  bookingAlreadyPaid: 'BOOKING_ALREADY_PAID',
+  invalidAmount: 'INVALID_PAYMENT_AMOUNT',
+} as const;
+
+function paymentConflict(code: string, message: string): ConflictException {
+  return new ConflictException({ code, message });
+}
+
+async function chargeWithTimeout(
+  provider: PaymentProvider,
+  amount: number,
+  bookingId: string,
+): Promise<Awaited<ReturnType<PaymentProvider['charge']>>> {
+  let timer: NodeJS.Timeout | undefined;
+
+  try {
+    return await Promise.race([
+      provider.charge(amount, bookingId),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(
+            new RequestTimeoutException({
+              code: PAYMENT_ERROR_CODES.providerTimeout,
+              message: 'Payment provider timed out',
+            }),
+          );
+        }, PAYMENT_PROVIDER_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
 
 @Injectable()
 export class PaymentsService {
@@ -60,23 +103,69 @@ export class PaymentsService {
         throw new NotFoundException('Booking not found');
       }
 
-      const currentStatus = await manager
-        .getRepository(BookingStatus)
-        .findOne({ where: { id: lockedBooking.statusId } });
+      const statusesRepository = manager.getRepository(BookingStatus);
+      const currentStatus = await statusesRepository.findOne({
+        where: { id: lockedBooking.statusId },
+      });
 
       if (!currentStatus) {
         throw new InternalServerErrorException('Booking status is missing');
       }
 
-      if (currentStatus.name !== CONFIRMED_STATUS_NAME) {
-        throw new ConflictException(
-          `Payment requires a confirmed booking, current status is ${currentStatus.name}`,
+      const isAwaitingDeposit =
+        currentStatus.name === BOOKING_STATUS.awaitingDeposit;
+      const isConfirmed = currentStatus.name === BOOKING_STATUS.confirmed;
+
+      if (!isAwaitingDeposit && !isConfirmed) {
+        throw paymentConflict(
+          PAYMENT_ERROR_CODES.notAllowed,
+          `Payment requires an awaiting_deposit or confirmed booking, current status is ${currentStatus.name}`,
         );
+      }
+
+      let confirmedStatus: BookingStatus | null = null;
+
+      if (isAwaitingDeposit) {
+        if (!lockedBooking.depositDueAt) {
+          throw paymentConflict(
+            PAYMENT_ERROR_CODES.depositWindowExpired,
+            'This booking has no deposit deadline',
+          );
+        }
+
+        const [{ now }] = await manager.query<{ now: Date }[]>(
+          'SELECT now() AS now',
+        );
+        const databaseNow = now instanceof Date ? now : new Date(now);
+        const depositDueAt =
+          lockedBooking.depositDueAt instanceof Date
+            ? lockedBooking.depositDueAt
+            : new Date(lockedBooking.depositDueAt);
+
+        if (databaseNow.getTime() >= depositDueAt.getTime()) {
+          throw paymentConflict(
+            PAYMENT_ERROR_CODES.depositWindowExpired,
+            'The deposit deadline has passed',
+          );
+        }
+
+        confirmedStatus = await statusesRepository.findOne({
+          where: { name: BOOKING_STATUS.confirmed },
+        });
+
+        if (!confirmedStatus) {
+          throw new InternalServerErrorException(
+            'Booking status confirmed is missing',
+          );
+        }
       }
 
       const totalCents = parseDecimalToCents(asText(lockedBooking.totalPrice));
       if (totalCents <= 0) {
-        throw new ConflictException('Booking totalPrice must be greater than zero');
+        throw paymentConflict(
+          PAYMENT_ERROR_CODES.invalidAmount,
+          'Booking totalPrice must be greater than zero',
+        );
       }
 
       const paymentsRepository = manager.getRepository(Payment);
@@ -93,21 +182,33 @@ export class PaymentsService {
       let amountCents: number;
       if (dto.paymentType === DEPOSIT_PAYMENT_TYPE) {
         if (paidPayments.some((paidPayment) => paidPayment.paymentType === DEPOSIT_PAYMENT_TYPE)) {
-          throw new ConflictException('A paid deposit already exists for this booking');
+          throw paymentConflict(
+            PAYMENT_ERROR_CODES.depositAlreadyPaid,
+            'A paid deposit already exists for this booking',
+          );
         }
 
         const depositCents = parseDecimalToCents(asText(lockedBooking.depositAmount));
         if (depositCents <= 0) {
-          throw new ConflictException('depositAmount must be greater than zero');
+          throw paymentConflict(
+            PAYMENT_ERROR_CODES.invalidAmount,
+            'depositAmount must be greater than zero',
+          );
         }
         if (depositCents > remainingCents) {
-          throw new ConflictException('Deposit amount exceeds the remaining total');
+          throw paymentConflict(
+            PAYMENT_ERROR_CODES.invalidAmount,
+            'Deposit amount exceeds the remaining total',
+          );
         }
         amountCents = depositCents;
       } else {
         amountCents = remainingCents;
         if (amountCents <= 0) {
-          throw new ConflictException('The booking is already paid in full');
+          throw paymentConflict(
+            PAYMENT_ERROR_CODES.bookingAlreadyPaid,
+            'The booking is already paid in full',
+          );
         }
       }
 
@@ -123,14 +224,28 @@ export class PaymentsService {
       );
 
       const chargeAmount = Number(decimalStringFromCents(amountCents));
-      const chargeResult = await this.paymentProvider.charge(chargeAmount, bookingId);
+      const chargeResult = await chargeWithTimeout(
+        this.paymentProvider,
+        chargeAmount,
+        bookingId,
+      );
 
-      return paymentsRepository.save({
+      const savedPayment = await paymentsRepository.save({
         ...pendingPayment,
         status: chargeResult.success ? PAID_PAYMENT_STATUS : FAILED_PAYMENT_STATUS,
         providerReference: chargeResult.providerReference ?? null,
         paidAt: chargeResult.success ? new Date() : null,
       });
+
+      if (chargeResult.success && isAwaitingDeposit && confirmedStatus) {
+        await bookingsRepository.save({
+          ...lockedBooking,
+          statusId: confirmedStatus.id,
+          updatedAt: new Date(),
+        } as Booking);
+      }
+
+      return savedPayment;
     });
 
     return this.toResponse(payment);
