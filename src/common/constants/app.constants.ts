@@ -48,9 +48,25 @@ export const ADMIN_BOOKING_STATUS_UPDATES = [
   'completed',
 ] as const;
 
-export const BOOKING_TRANSITIONS: Record<string, string[]> = {
-  pending: ['confirmed', 'rejected', 'cancelled'],
-  confirmed: ['completed', 'cancelled'],
+export const BOOKING_TRANSITIONS: Record<
+  BookingStatusName,
+  readonly BookingStatusName[]
+> = {
+  pending: [
+    BOOKING_STATUS.awaitingDeposit,
+    BOOKING_STATUS.confirmed,
+    BOOKING_STATUS.rejected,
+    BOOKING_STATUS.cancelled,
+    BOOKING_STATUS.expired,
+  ],
+  awaiting_deposit: [
+    BOOKING_STATUS.confirmed,
+    BOOKING_STATUS.expired,
+    BOOKING_STATUS.rejected,
+    BOOKING_STATUS.cancelled,
+  ],
+  confirmed: [BOOKING_STATUS.completed, BOOKING_STATUS.cancelled],
+  expired: [],
   rejected: [],
   cancelled: [],
   completed: [],

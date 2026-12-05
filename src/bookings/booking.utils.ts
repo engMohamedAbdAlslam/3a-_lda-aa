@@ -5,6 +5,7 @@ import {
   DEPOSIT_PERCENTAGE,
   SEEDED_ROLE_NAMES,
 } from '../common/constants/app.constants.js';
+import type { BookingStatusName } from '../common/constants/app.constants.js';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
@@ -120,7 +121,11 @@ export function parseDecimalToCents(value: string): number {
 }
 
 export function isBookingTransitionAllowed(from: string, to: string): boolean {
-  return BOOKING_TRANSITIONS[from]?.includes(to) ?? false;
+  return (
+    BOOKING_TRANSITIONS[from as keyof typeof BOOKING_TRANSITIONS]?.includes(
+      to as BookingStatusName,
+    ) ?? false
+  );
 }
 
 export function isAdmin(user: { role: string }): boolean {

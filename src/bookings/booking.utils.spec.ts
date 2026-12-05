@@ -1,4 +1,5 @@
 import {
+  BOOKING_STATUS_NAMES,
   DEPOSIT_PERCENTAGE,
   SEEDED_ROLE_NAMES,
 } from '../common/constants/app.constants.js';
@@ -70,21 +71,31 @@ describe('booking utils', () => {
   });
 
   describe('isBookingTransitionAllowed', () => {
-    it('allows exactly the five configured transitions', () => {
-      expect(isBookingTransitionAllowed('pending', 'confirmed')).toBe(true);
-      expect(isBookingTransitionAllowed('pending', 'rejected')).toBe(true);
-      expect(isBookingTransitionAllowed('pending', 'cancelled')).toBe(true);
-      expect(isBookingTransitionAllowed('confirmed', 'completed')).toBe(true);
-      expect(isBookingTransitionAllowed('confirmed', 'cancelled')).toBe(true);
+    const expectedTransitions: Record<string, readonly string[]> = {
+      pending: ['awaiting_deposit', 'confirmed', 'rejected', 'cancelled', 'expired'],
+      awaiting_deposit: ['confirmed', 'expired', 'rejected', 'cancelled'],
+      confirmed: ['completed', 'cancelled'],
+      rejected: [],
+      cancelled: [],
+      completed: [],
+      expired: [],
+    };
+
+    it('allows exactly the configured transitions', () => {
+      for (const [from, targets] of Object.entries(expectedTransitions)) {
+        for (const to of BOOKING_STATUS_NAMES) {
+          expect(isBookingTransitionAllowed(from, to)).toBe(targets.includes(to));
+        }
+      }
     });
 
-    it('rejects every other transition including cancelled as an admin update', () => {
-      expect(isBookingTransitionAllowed('pending', 'pending')).toBe(false);
-      expect(isBookingTransitionAllowed('pending', 'completed')).toBe(false);
-      expect(isBookingTransitionAllowed('confirmed', 'confirmed')).toBe(false);
-      expect(isBookingTransitionAllowed('confirmed', 'rejected')).toBe(false);
-      for (const from of ['rejected', 'cancelled', 'completed']) {
-        for (const to of ['pending', 'confirmed', 'rejected', 'cancelled', 'completed']) {
+    it('does not allow awaiting_deposit to skip back to pending', () => {
+      expect(isBookingTransitionAllowed('awaiting_deposit', 'pending')).toBe(false);
+    });
+
+    it('does not allow any transition out of a terminal status', () => {
+      for (const from of ['rejected', 'cancelled', 'completed', 'expired']) {
+        for (const to of BOOKING_STATUS_NAMES) {
           expect(isBookingTransitionAllowed(from, to)).toBe(false);
         }
       }
