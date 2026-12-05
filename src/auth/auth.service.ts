@@ -42,11 +42,16 @@ export class AuthService {
 
   async register(dto: RegisterDto) {
     const phone = dto.phone.trim();
+    const email = dto.email?.trim().toLowerCase() || null;
 
     const existingUser = await this.usersService.findByPhone(phone);
 
     if (existingUser) {
       throw new ConflictException('Phone number is already registered');
+    }
+
+    if (email && (await this.usersService.findByEmail(email))) {
+      throw new ConflictException('Email address is already registered');
     }
 
     const role = await this.rolesService.findByName('user');
@@ -62,6 +67,7 @@ export class AuthService {
     const user = await this.usersService.create({
       fullName: dto.fullName.trim(),
       phone,
+      email,
       passwordHash,
       roleId: role.id,
       role,
@@ -71,10 +77,16 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    const user = await this.usersService.findByPhone(dto.phone.trim());
+    const email = dto.email?.trim().toLowerCase();
+    const phone = dto.phone?.trim();
+    const user = email
+      ? await this.usersService.findByEmail(email)
+      : phone
+        ? await this.usersService.findByPhone(phone)
+        : null;
 
     if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
-      throw new UnauthorizedException('Invalid phone number or password');
+      throw new UnauthorizedException('Invalid email/phone number or password');
     }
 
     if (!user.isActive) {
@@ -220,6 +232,7 @@ export class AuthService {
       id: user.id,
       fullName: user.fullName,
       phone: user.phone,
+      email: user.email,
       role: user.role.name,
     };
   }
