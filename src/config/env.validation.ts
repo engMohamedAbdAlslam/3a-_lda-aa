@@ -58,6 +58,10 @@ export const envValidationSchema = Joi.object({
   DB_STATEMENT_TIMEOUT_MS: Joi.number().integer().min(0).default(10_000),
   DB_SLOW_QUERY_MS: Joi.number().integer().min(0).default(1_000),
 
+  EXPIRY_ENABLED: Joi.string()
+    .valid('true', 'false', '1', '0', 'yes', 'no', 'on', 'off', '')
+    .default('true'),
+
   REDIS_URL: Joi.string().uri({ scheme: ['redis', 'rediss'] }).required(),
 
   JWT_ACCESS_SECRET: requiredSecretInProduction('JWT_ACCESS_SECRET').required(),

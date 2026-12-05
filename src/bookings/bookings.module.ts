@@ -13,6 +13,7 @@ import { RolesModule } from '../roles/roles.module.js';
 import { AdminBookingsController } from './admin-bookings.controller.js';
 import { BandAvailabilityController } from './band-availability.controller.js';
 import { BandAvailabilityService } from './band-availability.service.js';
+import { BookingExpiryService } from './booking-expiry.service.js';
 import { BookingsController } from './bookings.controller.js';
 import { BookingsService } from './bookings.service.js';
 import { Booking } from './entities/booking.entity.js';
@@ -28,7 +29,7 @@ const bandsGatewayEntities = [Band, BandPackage, Song, Addon, Availability];
     RolesModule,
   ],
   controllers: [BookingsController, AdminBookingsController, BandAvailabilityController],
-  providers: [BookingsService, BandAvailabilityService, realBandsGatewayProvider],
+  providers: [BookingsService, BandAvailabilityService, BookingExpiryService, realBandsGatewayProvider],
   exports: [TypeOrmModule.forFeature(bookingEntities), BookingsService],
 })
 export class BookingsModule {}
