@@ -1,0 +1,34 @@
+# Dependencies and build output
+node_modules
+dist
+coverage
+*.tsbuildinfo
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Version control, CI and editor files
+.git
+.github
+.vscode
+.idea
+
+# Tests and development tooling
+test
+**/*.spec.ts
+vitest.config.ts
+vitest.config.e2e.ts
+.oxlintrc.json
+.prettierrc
+
+# Local runtime data and logs
+uploads
+logs
+*.log
+
+# Not needed inside the image
+docker
+docs
+schema-log.txt
