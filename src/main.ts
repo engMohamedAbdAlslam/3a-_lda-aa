@@ -75,7 +75,9 @@ async function bootstrap() {
   );
   app.use(compression());
 
-  app.setGlobalPrefix('api/v1');
+  app.setGlobalPrefix('api/v1', {
+    exclude: ['health/live', 'health/ready'],
+  });
 
   // Serve uploaded files outside the API prefix.
   app.use('/uploads', expressStatic(uploadsDirectory));
