@@ -19,6 +19,7 @@ function makeUser(role: Role, passwordHash: string): User {
     id: 'user-1',
     fullName: 'Test User',
     phone: '0999999999',
+    email: null,
     passwordHash,
     roleId: role.id,
     role,
@@ -33,6 +34,7 @@ describe('AuthService', () => {
 
   const usersService = {
     findByPhone: vi.fn(),
+    findByEmail: vi.fn(),
     findById: vi.fn(),
     create: vi.fn(),
   };
@@ -143,6 +145,26 @@ describe('AuthService', () => {
       { sub: 'user-1' },
       expect.anything(),
     );
+  });
+
+  it('logs in using email and normalizes its case', async () => {
+    const passwordHash = await bcrypt.hash('password123', 4);
+    const user = Object.assign(makeUser(userRole, passwordHash), {
+      email: 'test@example.com',
+    });
+
+    usersService.findByEmail.mockResolvedValue(user);
+
+    const result = await service.login({
+      email: ' TEST@example.com ',
+      password: 'password123',
+    });
+
+    expect(usersService.findByEmail).toHaveBeenCalledWith('test@example.com');
+    expect(result.user).toMatchObject({
+      email: 'test@example.com',
+      role: 'user',
+    });
   });
 
   it('keeps refresh working with a sub-only token payload', async () => {
