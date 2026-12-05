@@ -46,22 +46,19 @@ interface UploadedBandFile {
 }
 
 @ApiTags('Bands')
-@ApiBearerAuth()
 @ApiExtraModels(BandResponseDto)
 @Controller('bands')
 export class BandsController {
   constructor(private readonly bandsService: BandsService) {}
 
   @Get()
-@UseGuards(JwtAuthGuard)
-@ApiOperation({ summary: 'List bands' })
+  @ApiOperation({ summary: 'List bands' })
   @ApiOkResponse({ description: 'Bands retrieved successfully.', schema: { type: 'object', properties: { items: { type: 'array', items: { $ref: getSchemaPath(BandResponseDto) } }, total: { type: 'number', example: 12 }, page: { type: 'number', example: 1 }, limit: { type: 'number', example: 20 } } } })
-findAll(@Query() query: PaginationQueryDto) {
+  findAll(@Query() query: PaginationQueryDto) {
     return this.bandsService.findAll(query);
   }
 
   @Get(':id')
-  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Get band details with media, songs, packages and addons' })
   @ApiOkResponse({ description: 'Band retrieved successfully.', type: BandResponseDto })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
@@ -69,6 +66,7 @@ findAll(@Query() query: PaginationQueryDto) {
   }
 
   @Post('upload-media')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions('bands.create')
   @UseInterceptors(
@@ -147,6 +145,7 @@ findAll(@Query() query: PaginationQueryDto) {
   }
 
   @Post()
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions('bands.create')
   @ApiCreatedResponse({ description: 'Band created successfully.', type: BandResponseDto })
@@ -155,6 +154,7 @@ findAll(@Query() query: PaginationQueryDto) {
   }
 
   @Patch(':id')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions('bands.update')
   @ApiOkResponse({ description: 'Band updated successfully.', type: BandResponseDto })
@@ -166,6 +166,7 @@ findAll(@Query() query: PaginationQueryDto) {
   }
 
   @Delete(':id')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions('bands.delete')
   @HttpCode(HttpStatus.NO_CONTENT)
