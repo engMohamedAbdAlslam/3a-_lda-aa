@@ -1,4 +1,4 @@
-  services:
+﻿  services:
     postgres:
       image: postgres:16
       container_name: 3a_alda
@@ -6,7 +6,8 @@
       env_file:
         - ./env/env.postgres
       ports:
-        - "5432:5432"
+        # Bind to localhost only; do not expose Postgres on all interfaces.
+        - "127.0.0.1:5432:5432"
       volumes:
         - pgdata:/var/lib/postgresql/data
       healthcheck:
@@ -19,8 +20,12 @@
       image: redis:7-alpine
       container_name: 3a_alda_redis
       restart: unless-stopped
+      # Cache-only policy (TTL keys). Revisit maxmemory-policy before adding BullMQ
+      # (BullMQ/job queues should not use volatile-lru eviction).
+      command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-lru"]
       ports:
-        - "6379:6379"
+        # Bind to localhost only; do not expose Redis on all interfaces.
+        - "127.0.0.1:6379:6379"
       healthcheck:
         test: ["CMD", "redis-cli", "ping"]
         interval: 5s
