@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class AuthUserResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -9,6 +9,9 @@ export class AuthUserResponseDto {
 
   @ApiProperty({ example: '0999999999' })
   phone: string;
+
+  @ApiPropertyOptional({ example: 'user@example.com', nullable: true })
+  email: string | null;
 
   @ApiProperty({ example: 'user', enum: ['user', 'admin'] })
   role: string;
