@@ -9,6 +9,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AppThrottlerGuard } from './common/guards/app-throttler.guard.js';
+import { HealthModule } from './health/health.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { PermissionsModule } from './permissions/permissions.module.js';
@@ -85,6 +86,7 @@ function readPositiveInt(value: string | undefined, fallback: number): number {
       serviceId: 'oradah-platform-api',
     }),
 
+    HealthModule,
     AuthModule,
     UsersModule,
     RolesModule,
