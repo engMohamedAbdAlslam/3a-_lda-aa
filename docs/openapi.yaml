@@ -50,7 +50,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthTokenResponseDto"
         "409":
-          description: Phone number already registered
+          description: Phone number or email already registered
       summary: Register a new user
       tags:
         - Authentication
@@ -1008,6 +1008,11 @@ components:
           type: string
           example: "0999999999"
           maxLength: 30
+        email:
+          type: string
+          format: email
+          example: user@example.com
+          maxLength: 255
         password:
           type: string
           example: StrongPassword123
@@ -1028,6 +1033,11 @@ components:
         phone:
           type: string
           example: "0999999999"
+        email:
+          type: string
+          format: email
+          nullable: true
+          example: user@example.com
         role:
           type: string
           example: user
@@ -1068,13 +1078,25 @@ components:
         phone:
           type: string
           example: "0999999999"
-          description: User phone number
+          maxLength: 30
+          description: User phone number (use phone or email)
+        email:
+          type: string
+          format: email
+          example: user@example.com
+          maxLength: 255
+          description: User email address (use phone or email)
         password:
           type: string
           example: StrongPassword123
+          minLength: 8
       required:
-        - phone
         - password
+      anyOf:
+        - required:
+            - phone
+        - required:
+            - email
     RefreshTokenDto:
       type: object
       properties:
