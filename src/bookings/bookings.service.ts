@@ -32,6 +32,7 @@ import { QuoteBookingDto } from './dto/quote-booking.dto.js';
 import {
   asText,
   computeBookingTimes,
+  computeDepositDueAt,
   decimalStringFromCents,
   depositCentsFromTotal,
   isAdmin,
@@ -355,7 +356,9 @@ export class BookingsService {
         throw new InternalServerErrorException(`Booking status ${target} is missing`);
       }
 
-      if (from === 'pending' && target === 'confirmed') {
+      let depositDueAt = lockedBooking.depositDueAt ?? null;
+
+      if (target === BOOKING_STATUS.awaitingDeposit) {
         const totalCents = parseDecimalToCents(asText(lockedBooking.totalPrice));
 
         if (lockedBooking.bookingType === 'custom' && totalCents <= 0) {
@@ -363,6 +366,19 @@ export class BookingsService {
         }
 
         const times = this.getStoredTimes(lockedBooking);
+        const [{ now }] = await manager.query<{ now: Date }[]>(
+          'SELECT now() AS now',
+        );
+        const databaseNow = now instanceof Date ? now : new Date(now);
+
+        depositDueAt = computeDepositDueAt(times.startsAt, databaseNow);
+
+        if (depositDueAt === null) {
+          throw new ConflictException(
+            'The event has already started or is too close to accept a deposit',
+          );
+        }
+
         const available = await this.bandsGateway.isBandAvailable(
           lockedBooking.bandId,
           times.startsAt,
@@ -386,10 +402,11 @@ export class BookingsService {
       const saved = await bookingsRepository.save({
         ...lockedBooking,
         statusId: targetStatus.id,
+        depositDueAt,
         updatedAt: new Date(),
       } as Booking);
 
-      if (target === 'confirmed') {
+      if (target === BOOKING_STATUS.awaitingDeposit) {
         const times = this.getStoredTimes(lockedBooking);
         await this.bandsGateway.reserveSlot(
           lockedBooking.bandId,
@@ -400,7 +417,15 @@ export class BookingsService {
         );
       }
 
-      if (target === 'cancelled' && from === 'confirmed') {
+      const releasesHold =
+        (from === BOOKING_STATUS.awaitingDeposit &&
+          (target === BOOKING_STATUS.expired ||
+            target === BOOKING_STATUS.rejected ||
+            target === BOOKING_STATUS.cancelled)) ||
+        (from === BOOKING_STATUS.confirmed &&
+          target === BOOKING_STATUS.cancelled);
+
+      if (releasesHold) {
         await this.bandsGateway.releaseSlot(lockedBooking.id, manager);
       }
 

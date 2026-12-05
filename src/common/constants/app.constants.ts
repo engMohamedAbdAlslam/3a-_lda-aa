@@ -4,6 +4,12 @@ export type SeededRoleName = (typeof SEEDED_ROLE_NAMES)[number];
 export const APP_TIMEZONE = '+03:00';
 export const DEPOSIT_PERCENTAGE = 20;
 
+/** Hours a booking stays in awaiting_deposit before the hold expires. */
+export const DEPOSIT_WINDOW_HOURS = 24;
+
+/** No deposit can be paid once the event is this close. */
+export const DEPOSIT_CUTOFF_BEFORE_EVENT_HOURS = 1;
+
 export const WORKING_HOURS_START = '09:00';
 export const WORKING_HOURS_END = '23:00';
 export const SLOT_INTERVAL_MINUTES = 15;
@@ -43,7 +49,7 @@ export const PAYMENT_STATUSES = ['pending', 'paid', 'failed'] as const;
 export const BOOKING_TYPES = ['package', 'custom'] as const;
 
 export const ADMIN_BOOKING_STATUS_UPDATES = [
-  'confirmed',
+  'awaiting_deposit',
   'rejected',
   'completed',
 ] as const;
@@ -54,7 +60,6 @@ export const BOOKING_TRANSITIONS: Record<
 > = {
   pending: [
     BOOKING_STATUS.awaitingDeposit,
-    BOOKING_STATUS.confirmed,
     BOOKING_STATUS.rejected,
     BOOKING_STATUS.cancelled,
     BOOKING_STATUS.expired,

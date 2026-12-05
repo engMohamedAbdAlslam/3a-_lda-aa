@@ -5,6 +5,7 @@ import {
 } from '../common/constants/app.constants.js';
 import {
   computeBookingTimes,
+  computeDepositDueAt,
   decimalStringFromCents,
   depositCentsFromTotal,
   isAdmin,
@@ -45,6 +46,67 @@ describe('booking utils', () => {
     });
   });
 
+  describe('computeDepositDueAt', () => {
+    const NOW = new Date('2030-06-01T00:00:00.000Z');
+    const HOUR_MS = 60 * 60 * 1000;
+    const SECOND_MS = 1_000;
+
+    function dueWhenEventStartsIn(milliseconds: number): Date | null {
+      return computeDepositDueAt(new Date(NOW.getTime() + milliseconds), NOW);
+    }
+
+    it('returns 24 hours for an event in 2 days', () => {
+      expect(dueWhenEventStartsIn(48 * HOUR_MS)).toEqual(
+        new Date(NOW.getTime() + 24 * HOUR_MS),
+      );
+    });
+
+    it('returns 9 hours for an event in 10 hours', () => {
+      expect(dueWhenEventStartsIn(10 * HOUR_MS)).toEqual(
+        new Date(NOW.getTime() + 9 * HOUR_MS),
+      );
+    });
+
+    it('returns 30 minutes for an event in 90 minutes', () => {
+      expect(dueWhenEventStartsIn(90 * 60_000)).toEqual(
+        new Date(NOW.getTime() + 30 * 60_000),
+      );
+    });
+
+    it('returns the last instant before the event for an event in 30 minutes', () => {
+      expect(dueWhenEventStartsIn(30 * 60_000)).toEqual(
+        new Date(NOW.getTime() + 30 * 60_000 - SECOND_MS),
+      );
+    });
+
+    it('returns the last instant before the event when exactly one hour remains', () => {
+      expect(dueWhenEventStartsIn(HOUR_MS)).toEqual(
+        new Date(NOW.getTime() + HOUR_MS - SECOND_MS),
+      );
+    });
+
+    it('returns the cutoff when just over one hour remains', () => {
+      expect(dueWhenEventStartsIn(HOUR_MS + 1)).toEqual(
+        new Date(NOW.getTime() + 1),
+      );
+    });
+
+    it('returns null for a started event', () => {
+      expect(dueWhenEventStartsIn(-HOUR_MS)).toBeNull();
+    });
+
+    it('returns null when the event starts within one second', () => {
+      expect(dueWhenEventStartsIn(SECOND_MS)).toBeNull();
+      expect(dueWhenEventStartsIn(500)).toBeNull();
+    });
+
+    it('returns the last instant before the event just outside the guard', () => {
+      expect(dueWhenEventStartsIn(SECOND_MS + 1)).toEqual(
+        new Date(NOW.getTime() + 1),
+      );
+    });
+  });
+
   describe('isValidCalendarDate', () => {
     it('accepts real dates and rejects impossible ones', () => {
       expect(isValidCalendarDate('2028-02-29')).toBe(true);
@@ -72,7 +134,7 @@ describe('booking utils', () => {
 
   describe('isBookingTransitionAllowed', () => {
     const expectedTransitions: Record<string, readonly string[]> = {
-      pending: ['awaiting_deposit', 'confirmed', 'rejected', 'cancelled', 'expired'],
+      pending: ['awaiting_deposit', 'rejected', 'cancelled', 'expired'],
       awaiting_deposit: ['confirmed', 'expired', 'rejected', 'cancelled'],
       confirmed: ['completed', 'cancelled'],
       rejected: [],
@@ -87,6 +149,10 @@ describe('booking utils', () => {
           expect(isBookingTransitionAllowed(from, to)).toBe(targets.includes(to));
         }
       }
+    });
+
+    it('does not allow pending to confirmed without a paid deposit', () => {
+      expect(isBookingTransitionAllowed('pending', 'confirmed')).toBe(false);
     });
 
     it('does not allow awaiting_deposit to skip back to pending', () => {
