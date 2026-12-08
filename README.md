@@ -57,6 +57,42 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
+## Docker
+
+The API is defined by the root `Dockerfile` and runs alongside PostgreSQL, Redis,
+Prometheus and Grafana through `docker/docker-compose.yml`.
+
+```bash
+# Build the image and start the whole stack in the background.
+$ docker compose -f docker/docker-compose.yml up -d --build
+
+# Follow the API logs.
+$ docker compose -f docker/docker-compose.yml logs -f api
+
+# Stop the stack (add -v to also delete the data volumes).
+$ docker compose -f docker/docker-compose.yml down
+```
+
+The API listens on <http://localhost:3000>, Swagger is at
+<http://localhost:3000/api/docs>, Prometheus at <http://localhost:9090> and
+Grafana at <http://localhost:3001>.
+
+The container reads the database credentials from `docker/env/env.postgres` and
+the application secrets (JWT, admin account, Observe) from the root `.env`, which
+must exist before the stack starts. `docker/env/env.postgres` must stay in sync
+with the credentials used by the `postgres` service.
+
+The image does not run migrations on start. Apply them once the database is up:
+
+```bash
+$ npm run migration:run
+```
+
+The compose file defaults to `NODE_ENV=development`. For a production-like run,
+set `NODE_ENV=production` in the host environment and make sure the JWT and
+Observe secrets in `.env` are real values, not the placeholders from
+`.env.example`.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
